@@ -136,8 +136,8 @@ body.ui .seta:disabled{opacity:.2}
 
 /* modo miniaturas (como pasta do Dropbox) */
 .gv{position:absolute;inset:0;z-index:2;overflow:auto;background:var(--bg);padding:calc(62px + var(--st)) 12px calc(90px + var(--sb));overscroll-behavior:contain}
-body.mini .top{transform:none}
-body.mini .seta,body.mini .dica{display:none}
+body.modo-mini .top{transform:none}
+body.modo-mini .seta,body.modo-mini .dica{display:none}
 .miniaturas.grande{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 @media(min-width:1000px){.miniaturas.grande{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
 .mlab{margin:14px 0 6px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}

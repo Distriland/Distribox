@@ -361,7 +361,7 @@ function renderMini() {
 function setModo(m) {
   modo = m;
   setModo.at = Date.now();
-  document.body.classList.toggle('mini', m === 'mini');
+  document.body.classList.toggle('modo-mini', m === 'mini');
   $('gv').hidden = m !== 'mini';
   $('mPagina').setAttribute('aria-pressed', String(m === 'pagina'));
   $('mMini').setAttribute('aria-pressed', String(m === 'mini'));
@@ -809,7 +809,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '16';
+const APP_VERSAO = '17';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
