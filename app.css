@@ -111,3 +111,9 @@ h2{font-family:Poppins,Inter,system-ui,sans-serif}
 .gf .st.off{color:var(--warn)}
 .gf .btn{display:flex;align-items:center;justify-content:center;gap:10px}
 .gf .btn svg{width:20px;height:20px}
+
+/* filtro de marca: botão grande, fácil de tocar */
+.filtro{display:inline-flex;align-items:center;gap:10px;min-height:42px;padding:0 6px 0 16px;border:0;border-radius:21px;background:#7a4ee0;color:#fff;font-weight:700;font-size:15px;white-space:nowrap;flex:none;max-width:46vw}
+.filtro span{overflow:hidden;text-overflow:ellipsis}
+.filtro b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:rgb(255 255 255/.22);font-size:16px;flex:none}
+.filtro:active{filter:brightness(1.15)}

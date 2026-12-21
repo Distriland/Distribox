@@ -68,7 +68,10 @@ function tabName() {
 function renderTabs() {
   const nav = $('mnav');
   nav.textContent = '';
-  $('sec').textContent = manifest ? tabName() : '';
+  $('sec').textContent = manifest && !marca ? tabName() : '';
+  $('sec').hidden = !!marca;
+  $('filtro').hidden = !marca;
+  $('filtroN').textContent = marca;
   if (!manifest) return;
   const add = (cls, nome, n, pressed, onClick) => {
     const b = el('button', cls);
@@ -84,9 +87,19 @@ function renderTabs() {
     add(t.cls, t.nome, n, !marca && tab === t.id, () => { marca = ''; tab = t.id; build(0); });
   }
   if (marca) {
-    add('mar', marca, manifest.itens.filter((it) => it.c === marca).length, true, () => {});
+    add('mar', `${marca} (tocar para tirar)`, manifest.itens.filter((it) => it.c === marca).length, true, limparMarca);
   }
 }
+
+function limparMarca() {
+  const id = list[cur] && list[cur].id;
+  marca = '';
+  tab = 'completo';
+  const all = manifest ? manifest.itens : [];
+  const pos = id ? all.findIndex((i) => i.id === id) : 0;
+  build(pos >= 0 ? pos : 0);
+}
+$('filtro').addEventListener('click', limparMarca);
 
 function pageSize(it) {
   const st = $('track');
