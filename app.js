@@ -142,7 +142,7 @@ $('filtro').addEventListener('click', limparMarca);
 function pageSize(it) {
   const st = $('track');
   const W = st.clientWidth;
-  const H = st.clientHeight;
+  const H = st.clientHeight - (parseFloat(getComputedStyle(st).paddingTop) || 0);
   const ar = it.h / it.w;
   let w = W, h = W * ar;
   if (h > H) { h = H; w = H / ar; }
@@ -186,7 +186,9 @@ function autoTelaCheia() {
   const f = d.requestFullscreen || d.webkitRequestFullscreen;
   if (f) Promise.resolve(f.call(d)).catch(() => {});
 }
+const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 function tapPage(i, e) {
+  if (mouse.matches) { openZoom(i); return; } // computador: um clique abre a página
   autoTelaCheia();
   const now = Date.now();
   if (now - (tapPage.last || 0) < 320) {

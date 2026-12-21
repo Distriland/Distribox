@@ -167,3 +167,14 @@ body.mini .seta,body.mini .dica{display:none}
   .filtro{max-width:38vw;padding-left:12px;font-size:14px}
 }
 @media(max-width:360px){.top .ico{width:38px}.cnt::after{display:none}}
+
+/* computador (mouse): barra sempre visível, clique na página abre ela grande */
+@media (hover:hover) and (pointer:fine){
+  .top{transform:none}
+  .seta{opacity:1;pointer-events:auto}
+  .seta:disabled{opacity:.2}
+  .track{padding-top:calc(50px + var(--st))}
+  .pg{cursor:pointer}
+  .dica{display:none}
+  .s-pri,.s-ult{top:calc(64px + var(--st))}
+}
