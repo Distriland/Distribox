@@ -1,6 +1,6 @@
 // Distribox service worker: deixa a vitrine e as imagens funcionando sem internet.
 // VERSAO é trocada a cada publicação (publicar.sh); a vitrine aberta percebe e recarrega sozinha.
-const VERSAO = '15';
+const VERSAO = '16';
 const SHELL = 'dbx-shell-v' + VERSAO;
 const IMG_CACHE = 'dbx-imgs';
 const FILES = ['index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'];

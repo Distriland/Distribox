@@ -159,12 +159,12 @@ function build(start) {
     const s = el('div', 'slide');
     const b = el('button', 'pg');
     b.type = 'button';
-    b.setAttribute('aria-label', `Ampliar página ${i + 1} (${it.n})`);
+    b.setAttribute('aria-label', `Página ${i + 1} (${it.n})`);
     const img = el('img');
     img.alt = it.n;
     img.decoding = 'async';
     b.appendChild(img);
-    b.addEventListener('click', (e) => tapPage(i, e));
+    b.addEventListener('click', tapPage);
     s.appendChild(b);
     track.appendChild(s);
   });
@@ -187,22 +187,11 @@ function autoTelaCheia() {
   const f = d.requestFullscreen || d.webkitRequestFullscreen;
   if (f) Promise.resolve(f.call(d)).catch(() => {});
 }
-const mouse = matchMedia('(hover: hover) and (pointer: fine)');
-function tapPage(i, e) {
+// Clique ou toque na página: só mostra/esconde o menu, em qualquer aparelho.
+// Zoom só com pinça de dois dedos.
+function tapPage() {
   autoTelaCheia();
-  if (mouse.matches) { showUI(!document.body.classList.contains('ui')); hideHint(); return; } // computador: clique só mostra/esconde o menu
-  const now = Date.now();
-  if (now - (tapPage.last || 0) < 320) {
-    // toque duplo: amplia (desfaz o toque anterior que mostrou o menu)
-    tapPage.last = 0;
-    document.body.classList.toggle('ui', tapPage.uiAntes);
-    showUI(false);
-    openZoom(i, e.clientX, e.clientY);
-    return;
-  }
-  tapPage.last = now;
-  tapPage.uiAntes = document.body.classList.contains('ui');
-  showUI(!tapPage.uiAntes);   // responde na hora, sem esperar
+  showUI(!document.body.classList.contains('ui'));
   hideHint();
 }
 $('track').addEventListener('touchstart', (e) => {
@@ -820,7 +809,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '15';
+const APP_VERSAO = '16';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
