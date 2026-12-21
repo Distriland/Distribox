@@ -186,3 +186,4 @@ body.modo-mini .seta,body.modo-mini .dica{display:none}
 .mitem svg,.mitem.destaque svg{width:22px;height:22px;color:var(--mut)}
 .mitem span{display:flex}
 .mnav button:hover,.mitem:hover{background:rgb(255 255 255/.05)}
+#cnt{display:none!important}
