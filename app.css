@@ -172,3 +172,17 @@ body.modo-mini .seta,body.modo-mini .dica{display:none}
 /* sem setas na tela: vira arrastando, pela roda do mouse ou pelas setas do teclado */
 .seta,body.ui .seta{display:none!important}
 .pg{cursor:default}
+
+/* menu lateral simples: uma lista só, tudo no mesmo estilo */
+.gav.esq .gc{padding:6px 10px}
+.gav.esq .mlab{margin:14px 10px 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.mnav{display:grid;gap:0;margin:0}
+.mnav button,.mnav button[aria-pressed=true],.mnav button.lan[aria-pressed=true],.mnav button.pro[aria-pressed=true],.mnav button.mar[aria-pressed=true]{min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);font-weight:500;font-size:16px;gap:14px}
+.mnav button i{width:10px;height:10px;margin:0 6px}
+.mnav button small,.mnav button[aria-pressed=true] small,.mnav button.lan[aria-pressed=true] small,.mnav button.pro[aria-pressed=true] small,.mnav button.mar[aria-pressed=true] small{color:var(--mut);font-size:14px}
+.mnav button[aria-pressed=true]{background:rgb(26 143 227/.14)!important;font-weight:700}
+.mnav button[aria-pressed=true] .nm::after{content:"  ✓";color:var(--blue)}
+.mitem,.mitem.destaque{min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);font-size:16px;font-weight:500;gap:14px;margin:0}
+.mitem svg,.mitem.destaque svg{width:22px;height:22px;color:var(--mut)}
+.mitem span{display:flex}
+.mnav button:hover,.mitem:hover{background:rgb(255 255 255/.05)}

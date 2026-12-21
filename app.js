@@ -114,7 +114,7 @@ function renderTabs() {
     const b = el('button', cls);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(pressed));
-    b.append(el('i'), nome, el('small', '', String(n)));
+    b.append(el('i'), el('span', 'nm', nome), el('small', '', String(n)));
     b.addEventListener('click', () => { closeDrawers(); onClick(); });
     nav.appendChild(b);
   };
@@ -124,7 +124,7 @@ function renderTabs() {
     add(t.cls, t.nome, n, !marca && tab === t.id, () => { marca = ''; tab = t.id; build(0); if (modo === 'mini') { renderMini(); $('gv').scrollTop = 0; } });
   }
   if (marca) {
-    add('mar', `${marca} (tocar para tirar)`, manifest.itens.filter(currentFilter()).length, true, limparMarca);
+    add('mar', `${marca} (toque para tirar)`, manifest.itens.filter(currentFilter()).length, true, limparMarca);
   }
 }
 
@@ -369,18 +369,21 @@ function renderMini() {
     box.appendChild(b);
   });
 }
+const ICO_PAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>';
+const ICO_MINI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
+$('mModoI').innerHTML = ICO_MINI;
 function setModo(m) {
   modo = m;
   setModo.at = Date.now();
   document.body.classList.toggle('modo-mini', m === 'mini');
   $('gv').hidden = m !== 'mini';
-  $('mPagina').setAttribute('aria-pressed', String(m === 'pagina'));
-  $('mMini').setAttribute('aria-pressed', String(m === 'mini'));
   $('bModo').innerHTML = m === 'mini'
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
   $('bModo').setAttribute('aria-label', m === 'mini' ? 'Ver página inteira' : 'Ver miniaturas');
   $('bModo').title = $('bModo').getAttribute('aria-label');
+  $('mModoI').innerHTML = m === 'mini' ? ICO_PAG : ICO_MINI;
+  $('mModoT').textContent = m === 'mini' ? 'Ver página inteira' : 'Ver miniaturas';
   if (m === 'mini') {
     clearTimeout(uiT);
     renderMini();
@@ -394,8 +397,7 @@ function setModo(m) {
 }
 $('cnt').addEventListener('click', () => setModo(modo === 'mini' ? 'pagina' : 'mini'));
 $('bModo').addEventListener('click', () => setModo(modo === 'mini' ? 'pagina' : 'mini'));
-$('mPagina').addEventListener('click', () => { closeDrawers(); setModo('pagina'); });
-$('mMini').addEventListener('click', () => { closeDrawers(); setModo('mini'); });
+$('mModo').addEventListener('click', () => { closeDrawers(); setModo(modo === 'mini' ? 'pagina' : 'mini'); });
 
 // Vai para a página i do catálogo completo. Só remonta as páginas se
 // estava em outra lista (Lançamentos/Promoções); senão apenas pula.
@@ -821,7 +823,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '19';
+const APP_VERSAO = '20';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
