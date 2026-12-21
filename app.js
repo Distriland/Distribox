@@ -821,7 +821,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '18';
+const APP_VERSAO = '19';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
@@ -847,7 +847,10 @@ async function checaVersao() {
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
       // o service worker novo baixa tudo e, ao assumir, dispara o recarregamento
       await navigator.serviceWorker.register('sw.js?v=' + v, { updateViaCache: 'none' });
-    } else recarregar();
+    } else if (sessionStorage.getItem('dbx-tentou') !== String(v)) {
+      sessionStorage.setItem('dbx-tentou', String(v)); // tenta uma vez só por versão (evita ficar recarregando)
+      recarregar();
+    }
   } catch (_) { /* sem internet: tenta depois */ }
 }
 setInterval(checaVersao, 60e3);
