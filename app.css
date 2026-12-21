@@ -132,3 +132,26 @@ body.ui .seta:disabled{opacity:.2}
 .alerta.amarelo{background:#ffd21f;color:#1b1b1b;border-color:#1b1b1b}
 .alerta.parado{animation:none;opacity:.92}
 @keyframes alerta{0%,100%{box-shadow:0 6px 22px rgb(0 0 0/.5),0 0 0 0 rgb(224 38 43/.7)}50%{box-shadow:0 6px 22px rgb(0 0 0/.5),0 0 0 12px rgb(224 38 43/0)}}
+
+/* modo miniaturas (como pasta do Dropbox) */
+.gv{position:absolute;inset:0;z-index:2;overflow:auto;background:var(--bg);padding:calc(62px + var(--st)) 12px calc(90px + var(--sb));overscroll-behavior:contain}
+body.mini .top{transform:none}
+body.mini .seta,body.mini .dica{display:none}
+.miniaturas.grande{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media(min-width:1000px){.miniaturas.grande{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.mlab{margin:14px 0 6px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.modos button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:none;font-weight:600;font-size:14px;color:var(--mut)}
+.modos button svg{width:26px;height:26px}
+.modos button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.mitem.destaque{border:0;background:var(--blue);color:#fff;border-radius:14px;min-height:54px;padding:0 16px;font-weight:700;margin-bottom:4px}
+.mitem.destaque svg{color:#fff}
+
+/* resultados da busca */
+.resultados{display:grid;gap:8px}
+.res{display:flex;gap:12px;align-items:center;width:100%;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:left}
+.res img{width:64px;aspect-ratio:1/1.4145;object-fit:cover;border-radius:6px;background:var(--line);flex:none}
+.res .tx{flex:1;display:grid;gap:2px;font-size:13px;line-height:1.3;color:var(--mut)}
+.res .tx b{font-size:15px;color:var(--ink)}
+.res .tx mark{background:rgb(255 210 31/.25);color:#ffd21f;border-radius:4px;padding:0 3px}
+.res .pgn{font-size:12px;color:var(--mut);flex:none;padding-right:4px}

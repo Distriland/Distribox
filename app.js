@@ -30,6 +30,43 @@ let tab = 'completo';
 let marca = '';      // aba temporária de marca escolhida na busca
 let list = [];       // páginas da aba atual
 let cur = 0;
+let modo = 'pagina';   // 'pagina' ou 'mini'
+let trackW = 0;        // largura usada no último layout (evita pular de página ao girar/redimensionar)
+
+// Índice de busca (códigos, produtos e marcas da lateral), vindo do catálogo online.
+const IDX_URL = 'https://distrilandonline.com/dados.js';
+let IDX = {};
+try { IDX = JSON.parse(localStorage.getItem('dbx-idx') || '{}'); } catch (_) { IDX = {}; }
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+function loadIndex(force) {
+  const last = Number(localStorage.getItem('dbx-idx-at') || 0);
+  if (!navigator.onLine || (!force && Date.now() - last < 6 * 3600e3)) return;
+  const prev = window.CATALOGO;
+  const s = document.createElement('script');
+  s.src = `${IDX_URL}?t=${Date.now()}`;
+  s.async = true;
+  s.onload = () => {
+    try {
+      const C = window.CATALOGO;
+      if (!C || C === prev || !C.catalogos) return;
+      const g = C.grupos || {};
+      const out = {};
+      for (const p of C.catalogos[0].paginas) {
+        const n = String(p.arq || '').replace(/\.[^.]+$/, '');
+        const k = [...new Set((p.pts || []).map((x) => String(x.k)))];
+        out[n] = { k, mc: p.mc || [], nm: k.map((c) => (g[c] || []).map((o) => o.nome).join(' / ')) };
+      }
+      IDX = out;
+      localStorage.setItem('dbx-idx', JSON.stringify(out));
+      localStorage.setItem('dbx-idx-at', String(Date.now()));
+      if (!$('busca').classList.contains('ab')) return;
+      renderBusca();
+    } catch (e) { console.warn('idx', e); } finally { s.remove(); }
+  };
+  s.onerror = () => s.remove();
+  document.head.appendChild(s);
+}
+const marcasDe = (it) => (IDX[it.n] && IDX[it.n].mc) || [];
 
 // ---------- utilidades ----------
 function fmtMB(b) { return (b / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + ' MB'; }
@@ -57,7 +94,7 @@ function loadLocal() {
 
 // ---------- abas e páginas ----------
 function currentFilter() {
-  if (marca) return (it) => it.c === marca;
+  if (marca) return (it) => it.c === marca || marcasDe(it).includes(marca);
   return (TABS.find((t) => t.id === tab) || TABS[0]).f;
 }
 
@@ -84,10 +121,10 @@ function renderTabs() {
   for (const t of TABS) {
     const n = manifest.itens.filter(t.f).length;
     if (!n && t.id !== 'completo') continue;
-    add(t.cls, t.nome, n, !marca && tab === t.id, () => { marca = ''; tab = t.id; build(0); });
+    add(t.cls, t.nome, n, !marca && tab === t.id, () => { marca = ''; tab = t.id; build(0); if (modo === 'mini') { renderMini(); $('gv').scrollTop = 0; } });
   }
   if (marca) {
-    add('mar', `${marca} (tocar para tirar)`, manifest.itens.filter((it) => it.c === marca).length, true, limparMarca);
+    add('mar', `${marca} (tocar para tirar)`, manifest.itens.filter(currentFilter()).length, true, limparMarca);
   }
 }
 
@@ -98,6 +135,7 @@ function limparMarca() {
   const all = manifest ? manifest.itens : [];
   const pos = id ? all.findIndex((i) => i.id === id) : 0;
   build(pos >= 0 ? pos : 0);
+  if (modo === 'mini') renderMini();
 }
 $('filtro').addEventListener('click', limparMarca);
 
@@ -134,20 +172,35 @@ function build(start) {
 }
 
 // Toque simples mostra/esconde o menu; toque duplo amplia.
-let tapT = null, uiT = null;
+let uiT = null;
 function showUI(on) {
   document.body.classList.toggle('ui', on);
   clearTimeout(uiT);
   if (on) uiT = setTimeout(() => { if (!document.querySelector('.gav.ab:not(.meio)')) showUI(false); }, 6000);
 }
+function autoTelaCheia() {
+  const instalado = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  if (instalado || isFull() || autoTelaCheia.feito) return;
+  autoTelaCheia.feito = true;
+  const d = document.documentElement;
+  const f = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (f) Promise.resolve(f.call(d)).catch(() => {});
+}
 function tapPage(i, e) {
-  if (tapT) {
-    clearTimeout(tapT); tapT = null;
+  autoTelaCheia();
+  const now = Date.now();
+  if (now - (tapPage.last || 0) < 320) {
+    // toque duplo: amplia (desfaz o toque anterior que mostrou o menu)
+    tapPage.last = 0;
+    document.body.classList.toggle('ui', tapPage.uiAntes);
     showUI(false);
     openZoom(i, e.clientX, e.clientY);
     return;
   }
-  tapT = setTimeout(() => { tapT = null; showUI(!document.body.classList.contains('ui')); hideHint(); }, 260);
+  tapPage.last = now;
+  tapPage.uiAntes = document.body.classList.contains('ui');
+  showUI(!tapPage.uiAntes);   // responde na hora, sem esperar
+  hideHint();
 }
 $('track').addEventListener('touchstart', (e) => {
   if (e.touches.length === 2) { e.preventDefault(); showUI(false); openZoom(cur); }
@@ -155,6 +208,7 @@ $('track').addEventListener('touchstart', (e) => {
 document.querySelector('.top').addEventListener('pointerdown', () => showUI(true));
 
 function layout() {
+  trackW = $('track').clientWidth;
   const slides = $('track').children;
   for (let i = 0; i < slides.length; i++) {
     const [w, h] = pageSize(list[i]);
@@ -199,6 +253,7 @@ function go(i, smooth = true) {
 let scrollT;
 $('track').addEventListener('scroll', () => {
   const track = $('track');
+  if (modo !== 'pagina' || track.clientWidth !== trackW || !trackW) return;
   const i = Math.round(track.scrollLeft / track.clientWidth);
   if (i !== cur && i >= 0 && i < list.length) { cur = i; hydrate(); updateCounter(); hideHint(); }
   clearTimeout(scrollT);
@@ -219,6 +274,7 @@ addEventListener('keydown', (e) => {
 });
 let resizeT;
 addEventListener('resize', () => {
+  trackW = -1;
   clearTimeout(resizeT);
   resizeT = setTimeout(() => { layout(); go(cur, false); if (!$('zoom').hidden) zShow(); }, 120);
 });
@@ -230,8 +286,12 @@ if (localStorage.getItem('dbx-dica')) $('dica').hidden = true;
 
 // ---------- gavetas: todas as páginas e busca ----------
 function openDrawer(id) {
-  closeDrawers();
+  const wasOpen = document.querySelector('.gav.lado.ab, .gav.esq.ab');
+  document.querySelectorAll('.gav.lado, .gav.esq').forEach((g) => g.classList.remove('ab'));
   clearTimeout(uiT);
+  $('veu').classList.add('ab');
+  $(id).classList.add('ab');
+  if (wasOpen && history.state && history.state.gav) { history.replaceState({ gav: id }, '', location.hash); return; }
   $('veu').classList.add('ab');
   $(id).classList.add('ab');
   history.pushState({ gav: id }, '', location.hash);
@@ -260,22 +320,58 @@ function miniatura(it, label, onClick) {
   return b;
 }
 
-function openGrade() {
-  if (!list.length) return;
-  const box = $('mins');
+function renderMini() {
+  const box = $('gvList');
   box.textContent = '';
-  $('gradeT').textContent = `${tabName()} · ${list.length} páginas`;
   list.forEach((it, i) => {
-    const b = miniatura(it, String(i + 1), () => { closeDrawers(); go(i, false); });
+    const b = miniatura(it, String(i + 1), () => {
+      if (Date.now() - setModo.at < 450) return; // evita toque "fantasma" logo ao abrir
+      cur = i;
+      setModo('pagina');
+    });
     if (i === cur) b.classList.add('at');
     box.appendChild(b);
   });
-  openDrawer('grade');
-  const at = box.querySelector('.at');
-  if (at) at.scrollIntoView({ block: 'center' });
 }
-$('cnt').addEventListener('click', openGrade);
-$('mGrade').addEventListener('click', openGrade);
+function setModo(m) {
+  modo = m;
+  setModo.at = Date.now();
+  document.body.classList.toggle('mini', m === 'mini');
+  $('gv').hidden = m !== 'mini';
+  $('mPagina').setAttribute('aria-pressed', String(m === 'pagina'));
+  $('mMini').setAttribute('aria-pressed', String(m === 'mini'));
+  $('bModo').innerHTML = m === 'mini'
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
+  $('bModo').setAttribute('aria-label', m === 'mini' ? 'Ver página inteira' : 'Ver miniaturas');
+  $('bModo').title = $('bModo').getAttribute('aria-label');
+  if (m === 'mini') {
+    clearTimeout(uiT);
+    renderMini();
+    const at = $('gvList').querySelector('.at');
+    if (at) $('gv').scrollTop = at.offsetTop - $('gv').clientHeight / 2 + at.offsetHeight / 2;
+  } else {
+    showUI(false);
+    const keep = cur;
+    requestAnimationFrame(() => { layout(); go(keep, false); });
+  }
+}
+$('cnt').addEventListener('click', () => setModo(modo === 'mini' ? 'pagina' : 'mini'));
+$('bModo').addEventListener('click', () => setModo(modo === 'mini' ? 'pagina' : 'mini'));
+$('mPagina').addEventListener('click', () => { closeDrawers(); setModo('pagina'); });
+$('mMini').addEventListener('click', () => { closeDrawers(); setModo('mini'); });
+
+function irInicio() {
+  closeZoom(false);
+  closeDrawers();
+  marca = '';
+  tab = 'completo';
+  build(0);
+  if (modo === 'mini') { renderMini(); $('gv').scrollTop = 0; }
+  toast('Voltou para o início do catálogo');
+}
+$('bInicio').addEventListener('click', irInicio);
+$('mInicio').addEventListener('click', irInicio);
 $('bMenu').addEventListener('click', () => { renderStatus(); openDrawer('menu'); });
 
 function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -288,29 +384,66 @@ $('mTela').addEventListener('click', async () => {
 });
 document.addEventListener('fullscreenchange', () => { $('mTelaT').textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; });
 
+function marcaLista() {
+  const m = new Map();
+  if (!manifest) return m;
+  for (const it of manifest.itens) {
+    const ms = marcasDe(it);
+    for (const x of (ms.length ? ms : [it.c])) m.set(x, (m.get(x) || 0) + 1);
+  }
+  return m;
+}
 function renderBusca() {
-  const q = $('q').value.trim().toUpperCase();
+  const q = norm($('q').value.trim());
   const marcas = $('marcas');
   const res = $('res');
   marcas.textContent = '';
   res.textContent = '';
   if (!manifest) return;
-  const cats = new Map();
-  for (const it of manifest.itens) cats.set(it.c, (cats.get(it.c) || 0) + 1);
-  const found = [...cats].filter(([c]) => !q || c.includes(q));
-  for (const [c, n] of found) {
+  const found = [...marcaLista()].filter(([c]) => !q || norm(c).includes(q));
+  for (const [c, n] of found.slice(0, q ? 30 : 200)) {
     const b = el('button');
     b.type = 'button';
     b.append(c, el('small', '', String(n)));
-    b.addEventListener('click', () => { marca = c; closeDrawers(); build(0); });
+    b.addEventListener('click', () => { marca = c; closeDrawers(); build(0); if (modo === 'mini') renderMini(); });
     marcas.appendChild(b);
   }
-  $('qInfo').textContent = q ? (found.length ? 'Marcas encontradas' : 'Nenhuma marca com esse nome') : 'Marcas';
-  if (q) {
-    const pages = manifest.itens.map((it, i) => [it, i]).filter(([it]) => it.n.toUpperCase().includes(q));
-    pages.slice(0, 60).forEach(([it, i]) => {
-      res.appendChild(miniatura(it, it.c, () => { marca = ''; tab = 'completo'; closeDrawers(); build(i); }));
-    });
+  $('qInfo').textContent = q ? (found.length ? 'Marcas' : 'Nenhuma marca com esse nome') : 'Marcas (toque para ver só as páginas da marca)';
+  $('rInfo').hidden = true;
+  if (!q) return;
+  const hits = [];
+  manifest.itens.forEach((it, i) => {
+    const ix = IDX[it.n];
+    let why = null;
+    if (ix) {
+      for (let t = 0; t < ix.k.length && !why; t++) {
+        const code = ix.k[t], nome = ix.nm[t] || '';
+        if (code.startsWith(q)) why = [code, nome, 3];
+        else if (q.length >= 3 && norm(nome).includes(q)) why = [code, nome, 1];
+      }
+      if (!why && ix.mc.some((m) => norm(m).includes(q))) why = ['', ix.mc.join(', '), 2];
+    }
+    if (!why && (norm(it.n).includes(q) || norm(it.c).includes(q))) why = ['', it.n, 0];
+    if (why) hits.push([it, i, why]);
+  });
+  hits.sort((a, b) => b[2][2] - a[2][2] || a[1] - b[1]);
+  $('rInfo').hidden = false;
+  $('rInfo').textContent = hits.length ? `${hits.length} página(s) encontrada(s)` : 'Nada encontrado com esse código ou nome.';
+  for (const [it, i, [code, nome]] of hits.slice(0, 80)) {
+    const b = el('button', 'res');
+    b.type = 'button';
+    const img = el('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = urlOf('th', it.id);
+    const tx = el('span', 'tx');
+    const t1 = el('b');
+    if (code) t1.append(el('mark', '', code), ' ');
+    t1.append(nome || it.n);
+    tx.append(t1, marcasDe(it).join(', ') || it.c);
+    b.append(img, tx, el('span', 'pgn', `pág. ${i + 1}`));
+    b.addEventListener('click', () => { marca = ''; tab = 'completo'; closeDrawers(); build(i); setModo('pagina'); });
+    res.appendChild(b);
   }
 }
 const abrirBusca = () => { renderBusca(); openDrawer('busca'); setTimeout(() => $('q').focus(), 50); };
@@ -397,6 +530,7 @@ async function computeDiff(m) {
 
 async function check() {
   if (!navigator.onLine || busy) return;
+  loadIndex(false);
   try {
     const remote = await fetchRemote();
     pendingDiff = await computeDiff(remote);
@@ -421,6 +555,7 @@ async function update(userAsked) {
   try {
     showProgress('Procurando novidades…', 0, 0);
     const remote = await fetchRemote();
+    if (userAsked) loadIndex(true);
     const d = await computeDiff(remote);
     const total = d.need.length;
     let done = 0, failed = 0, idx = 0;
@@ -457,6 +592,7 @@ async function update(userAsked) {
       list = manifest.itens.filter(currentFilter());
       const pos = keep ? list.findIndex((i) => i.id === keep) : -1;
       build(pos >= 0 ? pos : Math.min(cur, list.length - 1));
+      if (modo === 'mini') renderMini();
       if (userAsked) toast(total || d.stale.length ? 'Catálogo atualizado!' : 'O catálogo já estava atualizado.');
     }
   } catch (e) {
