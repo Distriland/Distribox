@@ -3,59 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b163c">
-<title>Catálogo Distriland</title>
+<meta name="theme-color" content="#171b20">
+<title>Distriland · Catálogo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header id="top">
-  <div class="row">
-    <h1 id="title">Catálogo</h1>
-    <span id="net" class="pill">…</span>
-    <button id="btnUpdate" class="btn" type="button">Atualizar</button>
-  </div>
-  <div class="row">
-    <input id="search" type="search" placeholder="Buscar marca ou página (ex.: BUBA)" autocomplete="off">
-  </div>
-  <nav id="cats" aria-label="Marcas"></nav>
+<header class="top">
+  <div class="logo"><img src="logo.png" alt="Distriland" width="517" height="88"><button type="button" class="cntm" id="cntm" aria-label="Ir para outra página">– / –</button></div>
+  <span class="st" id="st"></span>
+  <button class="ico" id="bAtu" type="button" aria-label="Atualizar catálogo" title="Atualizar catálogo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg>
+    <span class="badge" id="badge"></span>
+  </button>
+  <button class="ico" id="bBusca" type="button" aria-label="Buscar" title="Buscar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  </button>
+  <button class="ico" id="bGrade" type="button" aria-label="Ver todas as páginas" title="Ver todas as páginas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+  </button>
 </header>
 
-<div id="banner" hidden></div>
+<div class="abasw">
+  <nav class="abas" id="abas" aria-label="Catálogos"></nav>
+  <button type="button" class="cnt" id="cnt" aria-label="Ir para outra página">– / –</button>
+</div>
 
-<main id="grid" aria-live="polite"></main>
+<div id="aviso" class="aviso" hidden></div>
 
-<section id="empty" hidden>
-  <div class="card">
-    <h2>Bem-vindo!</h2>
-    <p>O catálogo ainda não está neste aparelho. Conecte-se à internet (de preferência Wi-Fi) e toque em baixar.</p>
-    <p id="emptyInfo" class="muted"></p>
-    <button id="btnFirst" class="btn big" type="button">Baixar catálogo</button>
+<main class="stage" id="stage">
+  <div class="track" id="track"></div>
+  <button class="seta s-pri" id="sPri" type="button" aria-label="Primeira página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 5v14M17 6l-6 6 6 6"/></svg></button>
+  <button class="seta s-ult" id="sUlt" type="button" aria-label="Última página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 5v14M7 6l6 6-6 6"/></svg></button>
+  <button class="seta s-ant" id="sAnt" type="button" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button class="seta s-prox" id="sProx" type="button" aria-label="Próxima página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="dica" id="dica">Arraste para o lado para virar · toque na página para ampliar</div>
+</main>
+
+<!-- primeira vez -->
+<div class="veu ab" id="boas" hidden>
+  <div class="gav meio ab">
+    <div class="gh"><h2>Bem-vindo ao catálogo</h2></div>
+    <div class="gc"><p class="mut">O catálogo ainda não está neste aparelho. Conecte-se à internet (de preferência Wi-Fi) e toque em baixar. Depois ele funciona sem internet.</p>
+    <p class="mut" id="boasInfo"></p></div>
+    <div class="gf"><button class="btn pri" id="bBaixar" type="button">Baixar catálogo</button></div>
   </div>
+</div>
+
+<!-- progresso -->
+<div class="veu ab" id="prog" hidden>
+  <div class="gav meio ab">
+    <div class="gh"><h2 id="progT">Atualizando…</h2></div>
+    <div class="gc"><div class="bar"><i id="progB"></i></div><p class="mut" id="progX"></p></div>
+  </div>
+</div>
+
+<!-- grade de páginas (ir para página) -->
+<div class="veu" id="veu"></div>
+<section class="gav lado" id="grade" aria-label="Todas as páginas">
+  <div class="gh"><h2 id="gradeT">Páginas</h2><button class="ico" type="button" data-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="gc" id="gradeC"><div class="miniaturas" id="mins"></div></div>
 </section>
 
-<div id="progress" hidden>
-  <div class="card">
-    <h2 id="progTitle">Atualizando…</h2>
-    <div class="bar"><div id="progBar"></div></div>
-    <p id="progText" class="muted"></p>
+<!-- busca -->
+<section class="gav lado" id="busca" aria-label="Buscar">
+  <div class="bx"><input id="q" type="search" placeholder="Marca ou página (ex.: BUBA)" autocomplete="off"><button class="ico" type="button" data-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="gc"><p class="info" id="qInfo">Marcas</p><div class="marcas" id="marcas"></div><div class="miniaturas" id="res"></div></div>
+</section>
+
+<!-- zoom -->
+<div id="zoom" hidden>
+  <div id="zst"><img id="zimg" alt=""></div>
+  <div id="ztop">
+    <button class="ico" id="zFecha" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <span id="zNome"></span>
+    <button class="ico" id="zShare" type="button" aria-label="Compartilhar página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/></svg></button>
   </div>
 </div>
 
-<div id="viewer" hidden>
-  <div id="stage"><img id="vimg" alt=""></div>
-  <div id="vtop">
-    <button id="vclose" class="icon" type="button" aria-label="Fechar">✕</button>
-    <span id="vname"></span>
-    <button id="vshare" class="icon" type="button" aria-label="Compartilhar">⇪</button>
-  </div>
-  <button id="vprev" class="nav" type="button" aria-label="Anterior">‹</button>
-  <button id="vnext" class="nav" type="button" aria-label="Próxima">›</button>
-</div>
-
-<footer id="foot" class="muted"></footer>
+<div id="toast" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>

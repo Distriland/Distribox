@@ -1,7 +1,7 @@
 // Distribox service worker: deixa a vitrine e as imagens funcionando sem internet.
-const SHELL = 'dbx-shell-v1';
+const SHELL = 'dbx-shell-v2';
 const IMG_CACHE = 'dbx-imgs';
-const FILES = ['./', 'index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

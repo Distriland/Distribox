@@ -1,7 +1,7 @@
 'use strict';
-// Distribox - vitrine offline do catalogo.
-// As imagens ficam guardadas no aparelho (Cache Storage). "Atualizar" baixa so o que mudou
-// e apaga do aparelho o que saiu do catalogo.
+// Distribox - catálogo Distriland offline.
+// As páginas ficam guardadas no aparelho (Cache Storage). "Atualizar" baixa só o que mudou
+// e apaga do aparelho o que saiu do catálogo (igual ao Dropbox).
 
 const DEFAULT_BASE = 'https://xfqfvjmegdbeflnswpek.supabase.co/storage/v1/object/public/catalogo/';
 const BASE = (() => {
@@ -13,154 +13,312 @@ const IMG_CACHE = 'dbx-imgs';
 const LS_MANIFEST = 'dbx-manifest';
 const LS_SYNCED = 'dbx-synced-at';
 const THUMB_EST = 20000;
+const TABS = [
+  { id: 'completo', nome: 'Catálogo completo', cls: '', f: () => true },
+  { id: 'lancamentos', nome: 'Lançamentos', cls: 'lan', f: (it) => it.c === 'NOV' },
+  { id: 'promocoes', nome: 'Promoções', cls: 'pro', f: (it) => it.c === 'PROMO' },
+];
 
 const $ = (id) => document.getElementById(id);
 const urlOf = (kind, id) => `${BASE}${kind}/${id}.webp`;
+const isMobile = () => innerWidth <= 700;
 
-let manifest = null;   // catalogo instalado no aparelho
-let remote = null;     // ultima versao vista na nuvem
+let manifest = null;
 let pendingDiff = null;
-let category = '';
-let query = '';
-let visible = [];
 let busy = false;
+let tab = 'completo';
+let marca = '';      // aba temporária de marca escolhida na busca
+let list = [];       // páginas da aba atual
+let cur = 0;
 
 // ---------- utilidades ----------
 function fmtMB(b) { return (b / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: b < 1e7 ? 1 : 0 }) + ' MB'; }
 function fmtDate(ts) {
   const d = new Date(ts);
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' +
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
     d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function toast(t, ms = 2800) {
+  const e = $('toast');
+  e.textContent = t;
+  e.hidden = false;
+  clearTimeout(e._t);
+  e._t = setTimeout(() => { e.hidden = true; }, ms);
 }
 function loadLocal() {
   try { manifest = JSON.parse(localStorage.getItem(LS_MANIFEST) || 'null'); } catch (_) { manifest = null; }
 }
 
-// ---------- tela ----------
-function renderCats() {
-  const nav = $('cats');
+// ---------- abas e páginas ----------
+function currentFilter() {
+  if (marca) return (it) => it.c === marca;
+  return (TABS.find((t) => t.id === tab) || TABS[0]).f;
+}
+
+function renderTabs() {
+  const nav = $('abas');
   nav.textContent = '';
   if (!manifest) return;
-  const cats = [];
-  for (const it of manifest.itens) if (!cats.includes(it.c)) cats.push(it.c);
-  const mk = (label, val) => {
-    const b = document.createElement('button');
+  for (const t of TABS) {
+    const n = manifest.itens.filter(t.f).length;
+    if (!n && t.id !== 'completo') continue;
+    const b = el('button', 'aba ' + t.cls);
     b.type = 'button';
-    b.textContent = label;
-    if (val === category) b.className = 'sel';
-    b.addEventListener('click', () => { category = val; renderCats(); renderGrid(); scrollTo(0, 0); });
+    b.setAttribute('aria-pressed', String(!marca && tab === t.id));
+    b.append(t.nome, el('small', '', String(n)));
+    b.addEventListener('click', () => { marca = ''; tab = t.id; build(0); });
     nav.appendChild(b);
-  };
-  mk('Todas', '');
-  cats.forEach((c) => mk(c, c));
-  const sel = nav.querySelector('.sel');
-  if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
-}
-
-function renderGrid() {
-  const grid = $('grid');
-  grid.textContent = '';
-  if (!manifest) return;
-  const q = query.trim().toUpperCase();
-  visible = manifest.itens.filter((it) =>
-    (!category || it.c === category) &&
-    (!q || it.n.toUpperCase().includes(q) || it.c.toUpperCase().includes(q)));
-  const frag = document.createDocumentFragment();
-  let lastCat = null;
-  visible.forEach((it, i) => {
-    if (!category && !q && it.c !== lastCat) {
-      const h = document.createElement('div');
-      h.className = 'sec';
-      h.textContent = it.c;
-      frag.appendChild(h);
-      lastCat = it.c;
-    }
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'cell';
-    const img = document.createElement('img');
-    img.className = 'ph';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.alt = it.n;
-    img.src = urlOf('th', it.id);
-    const lb = document.createElement('span');
-    lb.className = 'lb';
-    lb.textContent = it.n;
-    b.append(img, lb);
-    b.addEventListener('click', () => openViewer(i));
-    frag.appendChild(b);
-  });
-  if (!visible.length) {
-    const p = document.createElement('p');
-    p.className = 'muted';
-    p.textContent = 'Nenhuma página encontrada.';
-    frag.appendChild(p);
   }
-  grid.appendChild(frag);
+  if (marca) {
+    const n = manifest.itens.filter((it) => it.c === marca).length;
+    const b = el('button', 'aba mar');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', 'true');
+    b.append(marca, el('small', '', String(n)), el('small', '', '✕'));
+    b.title = 'Voltar ao catálogo completo';
+    b.addEventListener('click', () => { marca = ''; tab = 'completo'; build(0); });
+    nav.appendChild(b);
+  }
 }
 
+function pageSize(it) {
+  const st = $('track');
+  const pad = isMobile() ? 0 : 20;
+  const W = st.clientWidth - (isMobile() ? 0 : 140);
+  const H = st.clientHeight - pad;
+  const ar = it.h / it.w;
+  let w = W, h = W * ar;
+  if (h > H) { h = H; w = H / ar; }
+  return [Math.floor(w), Math.floor(h)];
+}
+
+function build(start) {
+  list = manifest ? manifest.itens.filter(currentFilter()) : [];
+  renderTabs();
+  const track = $('track');
+  track.textContent = '';
+  list.forEach((it, i) => {
+    const s = el('div', 'slide');
+    const b = el('button', 'pg');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Ampliar página ${i + 1} (${it.n})`);
+    const img = el('img');
+    img.alt = it.n;
+    img.decoding = 'async';
+    b.appendChild(img);
+    b.addEventListener('click', () => openZoom(i));
+    s.appendChild(b);
+    track.appendChild(s);
+  });
+  layout();
+  go(Math.min(Math.max(start || 0, 0), Math.max(list.length - 1, 0)), false);
+}
+
+function layout() {
+  const slides = $('track').children;
+  for (let i = 0; i < slides.length; i++) {
+    const [w, h] = pageSize(list[i]);
+    const pg = slides[i].firstChild;
+    pg.style.width = w + 'px';
+    pg.style.height = h + 'px';
+  }
+  const first = slides[0] && slides[0].firstChild;
+  if (first) {
+    const gap = ($('track').clientWidth - first.offsetWidth) / 2;
+    $('stage').style.setProperty('--sx', Math.max(14, gap - 76) + 'px');
+  }
+}
+
+function hydrate() {
+  const slides = $('track').children;
+  for (let j = cur - 2; j <= cur + 2; j++) {
+    if (j < 0 || j >= slides.length) continue;
+    const img = slides[j].querySelector('img');
+    if (!img.getAttribute('src')) img.src = urlOf('img', list[j].id);
+  }
+}
+
+function updateCounter() {
+  const t = list.length ? `${cur + 1} / ${list.length}` : '– / –';
+  $('cnt').textContent = t;
+  $('cntm').textContent = t;
+  $('sAnt').disabled = $('sPri').disabled = cur <= 0;
+  $('sProx').disabled = $('sUlt').disabled = cur >= list.length - 1;
+  if (list.length) history.replaceState(history.state, '', `#pagina-${cur + 1}`);
+}
+
+function go(i, smooth = true) {
+  if (!list.length) { updateCounter(); return; }
+  i = Math.min(Math.max(i, 0), list.length - 1);
+  cur = i;
+  const track = $('track');
+  track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+  hydrate();
+  updateCounter();
+}
+
+let scrollT;
+$('track').addEventListener('scroll', () => {
+  const track = $('track');
+  const i = Math.round(track.scrollLeft / track.clientWidth);
+  if (i !== cur && i >= 0 && i < list.length) { cur = i; hydrate(); updateCounter(); hideHint(); }
+  clearTimeout(scrollT);
+  scrollT = setTimeout(hydrate, 120);
+}, { passive: true });
+
+$('sAnt').addEventListener('click', () => go(cur - 1));
+$('sProx').addEventListener('click', () => go(cur + 1));
+$('sPri').addEventListener('click', () => go(0));
+$('sUlt').addEventListener('click', () => go(list.length - 1));
+addEventListener('keydown', (e) => {
+  if (!$('zoom').hidden) return;
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') go(cur + 1);
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(cur - 1);
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(list.length - 1);
+});
+let resizeT;
+addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { layout(); go(cur, false); if (!$('zoom').hidden) zShow(); }, 120);
+});
+function hideHint() {
+  const d = $('dica');
+  if (!d.hidden) { d.style.opacity = '0'; setTimeout(() => { d.hidden = true; }, 400); localStorage.setItem('dbx-dica', '1'); }
+}
+if (localStorage.getItem('dbx-dica')) $('dica').hidden = true;
+
+// ---------- gavetas: todas as páginas e busca ----------
+function openDrawer(id) {
+  closeDrawers();
+  $('veu').classList.add('ab');
+  $(id).classList.add('ab');
+  history.pushState({ gav: id }, '', location.hash);
+}
+function closeDrawers(fromPop) {
+  const open = document.querySelector('.gav.lado.ab');
+  $('veu').classList.remove('ab');
+  document.querySelectorAll('.gav.lado').forEach((g) => g.classList.remove('ab'));
+  if (open && !fromPop && history.state && history.state.gav) history.back();
+}
+$('veu').addEventListener('click', () => closeDrawers());
+document.querySelectorAll('[data-fecha]').forEach((b) => b.addEventListener('click', () => closeDrawers()));
+
+function miniatura(it, label, onClick) {
+  const b = el('button', 'mini');
+  b.type = 'button';
+  const img = el('img');
+  img.loading = 'lazy';
+  img.alt = it.n;
+  img.src = urlOf('th', it.id);
+  const s = el('span');
+  s.append(el('b', '', label), it.n);
+  b.append(img, s);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function openGrade() {
+  if (!list.length) return;
+  const box = $('mins');
+  box.textContent = '';
+  const nomeAba = marca || (TABS.find((t) => t.id === tab) || TABS[0]).nome;
+  $('gradeT').textContent = `${nomeAba} · ${list.length} páginas`;
+  list.forEach((it, i) => {
+    const b = miniatura(it, String(i + 1), () => { closeDrawers(); go(i, false); });
+    if (i === cur) b.classList.add('at');
+    box.appendChild(b);
+  });
+  openDrawer('grade');
+  const at = box.querySelector('.at');
+  if (at) at.scrollIntoView({ block: 'center' });
+}
+$('cnt').addEventListener('click', openGrade);
+$('cntm').addEventListener('click', openGrade);
+$('bGrade').addEventListener('click', openGrade);
+
+function renderBusca() {
+  const q = $('q').value.trim().toUpperCase();
+  const marcas = $('marcas');
+  const res = $('res');
+  marcas.textContent = '';
+  res.textContent = '';
+  if (!manifest) return;
+  const cats = new Map();
+  for (const it of manifest.itens) cats.set(it.c, (cats.get(it.c) || 0) + 1);
+  const found = [...cats].filter(([c]) => !q || c.includes(q));
+  for (const [c, n] of found) {
+    const b = el('button');
+    b.type = 'button';
+    b.append(c, el('small', '', String(n)));
+    b.addEventListener('click', () => { marca = c; closeDrawers(); build(0); });
+    marcas.appendChild(b);
+  }
+  $('qInfo').textContent = q ? (found.length ? 'Marcas encontradas' : 'Nenhuma marca com esse nome') : 'Marcas';
+  if (q) {
+    const pages = manifest.itens.map((it, i) => [it, i]).filter(([it]) => it.n.toUpperCase().includes(q));
+    pages.slice(0, 60).forEach(([it, i]) => {
+      res.appendChild(miniatura(it, it.c, () => { marca = ''; tab = 'completo'; closeDrawers(); build(i); }));
+    });
+  }
+}
+$('bBusca').addEventListener('click', () => { renderBusca(); openDrawer('busca'); setTimeout(() => $('q').focus(), 50); });
+let qT;
+$('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(renderBusca, 120); });
+
+// ---------- status e avisos ----------
 function renderStatus() {
   const online = navigator.onLine;
-  const net = $('net');
-  net.textContent = online ? 'Online' : 'Offline';
-  net.className = 'pill ' + (online ? 'on' : 'off');
-  $('btnUpdate').disabled = !online || busy;
-  $('btnUpdate').classList.toggle('dot', !!(pendingDiff && pendingDiff.changes));
-  if (manifest) $('title').textContent = manifest.titulo || 'Catálogo';
-
   const synced = Number(localStorage.getItem(LS_SYNCED) || 0);
-  $('foot').textContent = manifest
-    ? `${manifest.total} páginas · ${fmtMB(manifest.total_bytes)} · atualizado em ${fmtDate(synced)}`
-    : '';
+  const st = $('st');
+  st.className = 'st' + (online ? '' : ' off');
+  st.textContent = online ? (synced ? `Atualizado ${fmtDate(synced)}` : 'Online') : 'Sem internet';
+  $('bAtu').disabled = !online || busy;
+  $('bAtu').classList.toggle('gira', busy);
+  $('badge').classList.toggle('on', !!(pendingDiff && pendingDiff.changes));
 
-  const banner = $('banner');
-  banner.textContent = '';
+  const av = $('aviso');
+  av.textContent = '';
   let msg = '';
-  let action = false;
-  if (pendingDiff && pendingDiff.changes) {
+  if (manifest && pendingDiff && pendingDiff.changes) {
     const parts = [];
-    if (pendingDiff.added) parts.push(`${pendingDiff.added} nova(s)`);
+    if (pendingDiff.added) parts.push(`${pendingDiff.added} página(s) nova(s)`);
     if (pendingDiff.removed) parts.push(`${pendingDiff.removed} removida(s)`);
-    if (!parts.length) parts.push('ordem ou marcas alteradas');
+    if (!parts.length) parts.push('alterações');
     msg = `Catálogo novo disponível: ${parts.join(', ')} (${fmtMB(pendingDiff.bytes)}).`;
-    action = online;
   } else if (manifest && Date.now() - synced > 24 * 3600e3) {
-    const days = Math.floor((Date.now() - synced) / 86400e3);
-    msg = online
-      ? `Catálogo sem verificar há ${days || 1} dia(s). Toque em Atualizar.`
-      : `Catálogo sem atualizar há ${days || 1} dia(s). Conecte-se à internet para atualizar.`;
-    action = online;
+    const days = Math.max(1, Math.floor((Date.now() - synced) / 86400e3));
+    msg = online ? `Catálogo sem verificar há ${days} dia(s).` : `Catálogo sem atualizar há ${days} dia(s). Conecte-se à internet para atualizar.`;
   }
-  banner.hidden = !msg;
+  av.hidden = !msg;
   if (msg) {
-    const s = document.createElement('span');
-    s.textContent = msg;
-    banner.appendChild(s);
-    if (action) {
-      const b = document.createElement('button');
+    av.appendChild(el('span', '', msg));
+    if (online) {
+      const b = el('button', 'btn pri', 'Atualizar');
       b.type = 'button';
-      b.className = 'btn';
-      b.textContent = 'Atualizar';
       b.addEventListener('click', () => update(true));
-      banner.appendChild(b);
+      av.appendChild(b);
     }
   }
-  $('empty').hidden = !!manifest || busy;
-  $('btnFirst').disabled = !online;
-  $('emptyInfo').textContent = online
-    ? (remote ? `${remote.total} páginas, cerca de ${fmtMB(remote.total_bytes + remote.total * THUMB_EST)}.` : '')
-    : 'Sem internet agora.';
+  $('boas').hidden = !!manifest || busy;
+  $('bBaixar').disabled = !online;
 }
 
 function showProgress(title, done, total, text) {
-  $('progress').hidden = false;
-  $('progTitle').textContent = title;
-  $('progBar').style.width = total ? `${Math.round((done / total) * 100)}%` : '0';
-  $('progText').textContent = text || '';
+  $('prog').hidden = false;
+  $('progT').textContent = title;
+  $('progB').style.width = total ? `${Math.round((done / total) * 100)}%` : '0';
+  $('progX').textContent = text || '';
 }
 
-// ---------- sincronizacao ----------
+// ---------- sincronização (espelho) ----------
 async function fetchRemote() {
   const r = await fetch(`${BASE}manifest.json?t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -196,10 +354,11 @@ async function computeDiff(m) {
 async function check() {
   if (!navigator.onLine || busy) return;
   try {
-    remote = await fetchRemote();
+    const remote = await fetchRemote();
     pendingDiff = await computeDiff(remote);
+    if (!manifest) $('boasInfo').textContent = `${remote.total} páginas, cerca de ${fmtMB(remote.total_bytes + remote.total * THUMB_EST)}.`;
     if (!pendingDiff.changes) localStorage.setItem(LS_SYNCED, String(Date.now()));
-    // Sem gastar dados moveis: baixa sozinho so quando nao esta no 4G.
+    // Baixa sozinho quando não está nos dados móveis.
     const c = navigator.connection;
     const onCellular = c && (c.type === 'cellular' || c.saveData);
     if (manifest && pendingDiff.changes && !onCellular) await update(false);
@@ -211,12 +370,13 @@ async function check() {
 
 async function update(userAsked) {
   if (busy) return;
-  if (!navigator.onLine) { alertMsg('Sem internet. Conecte-se e tente de novo.'); return; }
+  if (!navigator.onLine) { toast('Sem internet. Conecte-se e tente de novo.'); return; }
   busy = true;
   renderStatus();
+  const keep = list[cur] && list[cur].id;
   try {
     showProgress('Procurando novidades…', 0, 0);
-    remote = await fetchRemote();
+    const remote = await fetchRemote();
     const d = await computeDiff(remote);
     const total = d.need.length;
     let done = 0, failed = 0, idx = 0;
@@ -224,7 +384,7 @@ async function update(userAsked) {
     showProgress(title, 0, total, total ? `0 de ${total} arquivos (${fmtMB(d.bytes)})` : '');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-    async function worker() {
+    const worker = async () => {
       while (idx < d.need.length) {
         const u = d.need[idx++];
         let ok = false;
@@ -238,186 +398,165 @@ async function update(userAsked) {
         done++;
         showProgress(title, done, total, `${done} de ${total} arquivos`);
       }
-    }
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    };
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
 
     if (failed) {
-      alertMsg(`${failed} arquivo(s) não baixaram. A internet caiu? Toque em Atualizar de novo para continuar de onde parou.`);
+      toast(`${failed} arquivo(s) não baixaram. A internet caiu? Toque em Atualizar para continuar de onde parou.`, 7000);
     } else {
       for (const u of d.stale) await d.cache.delete(u);
       manifest = remote;
       localStorage.setItem(LS_MANIFEST, JSON.stringify(manifest));
       localStorage.setItem(LS_SYNCED, String(Date.now()));
       pendingDiff = null;
-      if (category && !manifest.itens.some((i) => i.c === category)) category = '';
-      renderCats();
-      renderGrid();
+      if (marca && !manifest.itens.some((i) => i.c === marca)) marca = '';
+      list = manifest.itens.filter(currentFilter());
+      const pos = keep ? list.findIndex((i) => i.id === keep) : -1;
+      build(pos >= 0 ? pos : Math.min(cur, list.length - 1));
       if (userAsked) toast(total || d.stale.length ? 'Catálogo atualizado!' : 'O catálogo já estava atualizado.');
     }
   } catch (e) {
-    alertMsg('Não consegui atualizar agora. Verifique a internet e tente de novo.');
+    toast('Não consegui atualizar agora. Verifique a internet e tente de novo.', 6000);
     console.warn(e);
   } finally {
     busy = false;
-    $('progress').hidden = true;
+    $('prog').hidden = true;
     renderStatus();
   }
 }
+$('bAtu').addEventListener('click', () => update(true));
+$('bBaixar').addEventListener('click', () => update(true));
 
-function alertMsg(t) { toast(t, 6000); }
-function toast(t, ms = 2500) {
-  let el = document.getElementById('toast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'toast';
-    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14203d;color:#fff;padding:12px 16px;border-radius:10px;z-index:20;max-width:90vw;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)';
-    document.body.appendChild(el);
-  }
-  el.textContent = t;
-  el.hidden = false;
-  clearTimeout(el._t);
-  el._t = setTimeout(() => { el.hidden = true; }, ms);
-}
+// ---------- página ampliada (zoom com os dedos) ----------
+const Z = { i: 0, s: 1, x: 0, y: 0, bw: 0, bh: 0, W: 0, H: 0, ptrs: new Map(), pinch: null, drag: null, lastTap: 0 };
+const zimg = $('zimg');
 
-// ---------- visualizador com zoom ----------
-const V = { i: 0, s: 1, x: 0, y: 0, bw: 0, bh: 0, W: 0, H: 0, ptrs: new Map(), pinch: null, drag: null, lastTap: 0 };
-const vimg = $('vimg');
-
-function openViewer(i) {
-  V.i = i;
-  $('viewer').hidden = false;
-  document.body.classList.add('lock');
-  history.pushState({ viewer: true }, '');
-  showImage();
+function openZoom(i) {
+  Z.i = i;
+  $('zoom').hidden = false;
+  history.pushState({ zoom: true }, '', location.hash);
+  zShow();
+  hideHint();
 }
-function closeViewer(fromPop) {
-  if ($('viewer').hidden) return;
-  $('viewer').hidden = true;
-  document.body.classList.remove('lock');
-  if (!fromPop && history.state && history.state.viewer) history.back();
+function closeZoom(fromPop) {
+  if ($('zoom').hidden) return;
+  $('zoom').hidden = true;
+  if (Z.i !== cur) go(Z.i, false);
+  if (!fromPop && history.state && history.state.zoom) history.back();
 }
-function showImage() {
-  const it = visible[V.i];
+function zShow() {
+  const it = list[Z.i];
   if (!it) return;
-  $('vname').textContent = `${it.n}  (${V.i + 1}/${visible.length})`;
-  V.W = innerWidth; V.H = innerHeight;
-  const r = Math.min(V.W / it.w, V.H / it.h);
-  V.bw = it.w * r; V.bh = it.h * r;
-  vimg.style.position = 'absolute';
-  vimg.style.left = '0'; vimg.style.top = '0';
-  vimg.style.maxWidth = 'none'; vimg.style.maxHeight = 'none';
-  vimg.style.width = V.bw + 'px'; vimg.style.height = V.bh + 'px';
-  vimg.src = urlOf('img', it.id);
-  reset();
-  [V.i - 1, V.i + 1].forEach((j) => { if (visible[j]) { const p = new Image(); p.src = urlOf('img', visible[j].id); } });
+  $('zNome').textContent = `${Z.i + 1} / ${list.length} · ${it.n}`;
+  Z.W = innerWidth; Z.H = innerHeight;
+  const r = Math.min(Z.W / it.w, Z.H / it.h);
+  Z.bw = it.w * r; Z.bh = it.h * r;
+  zimg.style.width = Z.bw + 'px';
+  zimg.style.height = Z.bh + 'px';
+  zimg.src = urlOf('img', it.id);
+  zReset();
 }
-function reset() { V.s = 1; V.x = (V.W - V.bw) / 2; V.y = (V.H - V.bh) / 2; apply(); }
-function apply(anim) {
-  vimg.style.transition = anim ? 'transform .2s' : 'none';
-  vimg.style.transform = `translate(${V.x}px,${V.y}px) scale(${V.s})`;
+function zReset() { Z.s = 1; Z.x = (Z.W - Z.bw) / 2; Z.y = (Z.H - Z.bh) / 2; zApply(); }
+function zApply(anim) {
+  zimg.style.transition = anim ? 'transform .2s' : 'none';
+  zimg.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.s})`;
 }
-function clamp() {
-  const sw = V.bw * V.s, sh = V.bh * V.s;
-  V.x = sw <= V.W ? (V.W - sw) / 2 : Math.min(0, Math.max(V.W - sw, V.x));
-  V.y = sh <= V.H ? (V.H - sh) / 2 : Math.min(0, Math.max(V.H - sh, V.y));
+function zClamp() {
+  const sw = Z.bw * Z.s, sh = Z.bh * Z.s;
+  Z.x = sw <= Z.W ? (Z.W - sw) / 2 : Math.min(0, Math.max(Z.W - sw, Z.x));
+  Z.y = sh <= Z.H ? (Z.H - sh) / 2 : Math.min(0, Math.max(Z.H - sh, Z.y));
 }
-function zoomAt(px, py, ns) {
-  const cx = (px - V.x) / V.s, cy = (py - V.y) / V.s;
-  V.s = ns; V.x = px - cx * ns; V.y = py - cy * ns;
+function zAt(px, py, ns) {
+  const cx = (px - Z.x) / Z.s, cy = (py - Z.y) / Z.s;
+  Z.s = ns; Z.x = px - cx * ns; Z.y = py - cy * ns;
 }
-function go(d) {
-  const j = V.i + d;
-  if (j < 0 || j >= visible.length) { reset(); apply(true); return; }
-  V.i = j;
-  showImage();
+function zGo(d) {
+  const j = Z.i + d;
+  if (j < 0 || j >= list.length) { zReset(); zApply(true); return; }
+  Z.i = j;
+  zShow();
 }
 
-const stage = $('stage');
-stage.addEventListener('pointerdown', (e) => {
-  stage.setPointerCapture(e.pointerId);
-  V.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (V.ptrs.size === 2) {
-    const [a, b] = [...V.ptrs.values()];
-    V.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: V.s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x: V.x, y: V.y };
-    V.drag = null;
-  } else if (V.ptrs.size === 1) {
-    V.drag = { sx: e.clientX, sy: e.clientY, x: V.x, y: V.y, moved: false };
+const zst = $('zst');
+zst.addEventListener('pointerdown', (e) => {
+  zst.setPointerCapture(e.pointerId);
+  Z.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Z.ptrs.size === 2) {
+    const [a, b] = [...Z.ptrs.values()];
+    Z.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: Z.s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x: Z.x, y: Z.y };
+    Z.drag = null;
+  } else if (Z.ptrs.size === 1) {
+    Z.drag = { sx: e.clientX, sy: e.clientY, x: Z.x, y: Z.y, moved: false };
   }
 });
-stage.addEventListener('pointermove', (e) => {
-  if (!V.ptrs.has(e.pointerId)) return;
-  V.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (V.pinch && V.ptrs.size >= 2) {
-    const [a, b] = [...V.ptrs.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    const ns = Math.min(6, Math.max(1, V.pinch.s * d / V.pinch.d));
+zst.addEventListener('pointermove', (e) => {
+  if (!Z.ptrs.has(e.pointerId)) return;
+  Z.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Z.pinch && Z.ptrs.size >= 2) {
+    const [a, b] = [...Z.ptrs.values()];
+    const ns = Math.min(6, Math.max(1, Z.pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / Z.pinch.d));
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const cx = (V.pinch.mx - V.pinch.x) / V.pinch.s, cy = (V.pinch.my - V.pinch.y) / V.pinch.s;
-    V.s = ns; V.x = mx - cx * ns; V.y = my - cy * ns;
-    apply();
-  } else if (V.drag) {
-    const dx = e.clientX - V.drag.sx, dy = e.clientY - V.drag.sy;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) V.drag.moved = true;
-    if (V.s > 1.01) { V.x = V.drag.x + dx; V.y = V.drag.y + dy; }
-    else { V.x = V.drag.x + dx; }
-    apply();
+    const cx = (Z.pinch.mx - Z.pinch.x) / Z.pinch.s, cy = (Z.pinch.my - Z.pinch.y) / Z.pinch.s;
+    Z.s = ns; Z.x = mx - cx * ns; Z.y = my - cy * ns;
+    zApply();
+  } else if (Z.drag) {
+    const dx = e.clientX - Z.drag.sx, dy = e.clientY - Z.drag.sy;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) Z.drag.moved = true;
+    Z.x = Z.drag.x + dx;
+    if (Z.s > 1.01) Z.y = Z.drag.y + dy;
+    zApply();
   }
 });
-function endPtr(e) {
-  if (!V.ptrs.has(e.pointerId)) return;
-  V.ptrs.delete(e.pointerId);
-  if (V.pinch) {
-    if (V.ptrs.size < 2) {
-      V.pinch = null;
-      if (V.s < 1.05) reset(); else { clamp(); }
-      apply(true);
-      const rest = [...V.ptrs.values()][0];
-      V.drag = rest ? { sx: rest.x, sy: rest.y, x: V.x, y: V.y, moved: true } : null;
+function zEnd(e) {
+  if (!Z.ptrs.has(e.pointerId)) return;
+  Z.ptrs.delete(e.pointerId);
+  if (Z.pinch) {
+    if (Z.ptrs.size < 2) {
+      Z.pinch = null;
+      if (Z.s < 1.05) zReset(); else zClamp();
+      zApply(true);
+      const rest = [...Z.ptrs.values()][0];
+      Z.drag = rest ? { sx: rest.x, sy: rest.y, x: Z.x, y: Z.y, moved: true } : null;
     }
     return;
   }
-  if (!V.drag) return;
-  const dx = e.clientX - V.drag.sx;
-  const moved = V.drag.moved;
-  V.drag = null;
-  if (V.s <= 1.01) {
-    if (moved && Math.abs(dx) > 60) { go(dx < 0 ? 1 : -1); return; }
-    reset(); apply(true);
-  } else { clamp(); apply(true); }
+  if (!Z.drag) return;
+  const dx = e.clientX - Z.drag.sx;
+  const moved = Z.drag.moved;
+  Z.drag = null;
+  if (Z.s <= 1.01) {
+    if (moved && Math.abs(dx) > 60) { zGo(dx < 0 ? 1 : -1); return; }
+    zReset(); zApply(true);
+  } else { zClamp(); zApply(true); }
   if (!moved) {
     const now = Date.now();
-    if (now - V.lastTap < 300) {
-      if (V.s > 1.01) reset(); else { zoomAt(e.clientX, e.clientY, 2.5); clamp(); }
-      apply(true);
-      V.lastTap = 0;
-    } else V.lastTap = now;
+    if (now - Z.lastTap < 300) {
+      if (Z.s > 1.01) zReset(); else { zAt(e.clientX, e.clientY, 2.5); zClamp(); }
+      zApply(true);
+      Z.lastTap = 0;
+    } else Z.lastTap = now;
   }
 }
-stage.addEventListener('pointerup', endPtr);
-stage.addEventListener('pointercancel', endPtr);
-stage.addEventListener('wheel', (e) => {
+zst.addEventListener('pointerup', zEnd);
+zst.addEventListener('pointercancel', zEnd);
+zst.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const ns = Math.min(6, Math.max(1, V.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-  zoomAt(e.clientX, e.clientY, ns);
-  if (ns === 1) reset(); else clamp();
-  apply();
+  const ns = Math.min(6, Math.max(1, Z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  zAt(e.clientX, e.clientY, ns);
+  if (ns === 1) zReset(); else zClamp();
+  zApply();
 }, { passive: false });
-
-$('vclose').addEventListener('click', () => closeViewer(false));
-$('vprev').addEventListener('click', () => go(-1));
-$('vnext').addEventListener('click', () => go(1));
+$('zFecha').addEventListener('click', () => closeZoom(false));
 addEventListener('keydown', (e) => {
-  if ($('viewer').hidden) return;
-  if (e.key === 'ArrowRight') go(1);
-  else if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === 'Escape') closeViewer(false);
+  if ($('zoom').hidden) return;
+  if (e.key === 'ArrowRight') zGo(1);
+  else if (e.key === 'ArrowLeft') zGo(-1);
+  else if (e.key === 'Escape') closeZoom(false);
 });
-addEventListener('popstate', () => closeViewer(true));
-addEventListener('resize', () => { if (!$('viewer').hidden) showImage(); });
 
-// Compartilhar a pagina (ex.: WhatsApp do cliente). Converte para JPG, que todo app aceita.
-$('vshare').addEventListener('click', async () => {
-  const it = visible[V.i];
+// Compartilhar a página (ex.: WhatsApp do cliente). Converte para JPG, que todo app aceita.
+$('zShare').addEventListener('click', async () => {
+  const it = list[Z.i];
   if (!it) return;
   try {
     const blob = await (await fetch(urlOf('img', it.id))).blob();
@@ -437,27 +576,21 @@ $('vshare').addEventListener('click', async () => {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
   } catch (e) {
-    if (e && e.name !== 'AbortError') toast('Não foi possível compartilhar esta imagem.');
+    if (e && e.name !== 'AbortError') toast('Não foi possível compartilhar esta página.');
   }
 });
 
-// ---------- inicio ----------
-let searchT;
-$('search').addEventListener('input', (e) => {
-  clearTimeout(searchT);
-  searchT = setTimeout(() => { query = e.target.value; renderGrid(); }, 150);
-});
-$('btnUpdate').addEventListener('click', () => update(true));
-$('btnFirst').addEventListener('click', () => update(true));
+addEventListener('popstate', () => { closeZoom(true); closeDrawers(true); });
+
+// ---------- início ----------
 addEventListener('online', () => { renderStatus(); check(); });
 addEventListener('offline', renderStatus);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 setInterval(check, 30 * 60e3);
-
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
 
 loadLocal();
-renderCats();
-renderGrid();
+const m0 = /^#pagina-(\d+)$/.exec(location.hash);
+build(m0 ? Number(m0[1]) - 1 : 0);
 renderStatus();
 check();
