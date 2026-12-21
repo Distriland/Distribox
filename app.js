@@ -405,12 +405,35 @@ $('mModo').addEventListener('click', () => { closeDrawers(); setModo(modo === 'm
 
 // Vai para a página i do catálogo completo. Só remonta as páginas se
 // estava em outra lista (Lançamentos/Promoções); senão apenas pula.
+// "Voltar para onde eu estava": guarda a página de antes da 1ª busca.
+let antesBusca = null;
+function lembrarAntes() {
+  if (antesBusca || !list[cur]) return;
+  antesBusca = { tab, marca, id: list[cur].id };
+}
+function mostraVoltar() {
+  if (!antesBusca) { $('voltar').hidden = true; return; }
+  const all = manifest ? manifest.itens : [];
+  const n = all.findIndex((it) => it.id === antesBusca.id);
+  $('voltarT').textContent = `Voltar para a página ${n + 1}`;
+  $('voltar').hidden = false;
+}
+function esqueceVoltar() { antesBusca = null; $('voltar').hidden = true; }
+$('voltar').addEventListener('click', () => {
+  const a = antesBusca;
+  esqueceVoltar();
+  if (!a) return;
+  if (a.tab !== tab || a.marca !== marca) { tab = a.tab; marca = a.marca; build(0); }
+  const i = list.findIndex((it) => it.id === a.id);
+  if (i >= 0) { if (modo !== 'pagina') { cur = i; setModo('pagina'); } else go(i, false); }
+});
 function irPara(i) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (marca || tab !== 'completo' || !list.length) { marca = ''; tab = 'completo'; build(i); }
   if (modo !== 'pagina') { cur = i; setModo('pagina'); } else go(i, false);
 }
 function irInicio() {
+  esqueceVoltar();
   closeZoom(false);
   closeDrawers();
   if (modo === 'mini') {
@@ -459,8 +482,10 @@ function renderBusca() {
     b.addEventListener('click', () => {
       // Pula para a primeira página da marca, sem filtrar: o catálogo continua inteiro.
       const i = manifest.itens.findIndex((it) => it.c === c || marcasDe(it).includes(c));
+      lembrarAntes();
       closeDrawers();
       irPara(Math.max(i, 0));
+      mostraVoltar();
       toast(`${c}: página ${Math.max(i, 0) + 1} de ${manifest.itens.length}`);
     });
     marcas.appendChild(b);
@@ -496,7 +521,7 @@ function renderBusca() {
     img.alt = '';
     img.src = urlOf('th', it.id);
     b.append(img, el('span', 'so', `pág. ${i + 1}`));
-    b.addEventListener('click', () => { closeDrawers(); irPara(i); });
+    b.addEventListener('click', () => { lembrarAntes(); closeDrawers(); irPara(i); mostraVoltar(); });
     b.addEventListener('pointerdown', () => preCarrega(it.id), { passive: true });
     res.appendChild(b);
   }
@@ -827,7 +852,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '23';
+const APP_VERSAO = '24';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));

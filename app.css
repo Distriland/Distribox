@@ -187,3 +187,8 @@ body.modo-mini .seta,body.modo-mini .dica{display:none}
 .mitem span{display:flex}
 .mnav button:hover,.mitem:hover{background:rgb(255 255 255/.05)}
 #cnt{display:none!important}
+
+/* voltar para a página de antes da busca */
+.voltar{position:absolute;z-index:6;left:calc(14px + var(--sl,0px));bottom:calc(16px + var(--sb));display:flex;align-items:center;gap:10px;min-height:54px;padding:0 20px 0 16px;border:2px solid #fff;border-radius:27px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;box-shadow:0 6px 22px rgb(0 0 0/.5)}
+.voltar svg{width:24px;height:24px;flex:none}
+body.modo-mini .voltar{display:none}
