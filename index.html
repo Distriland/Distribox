@@ -12,24 +12,17 @@
 </head>
 <body>
 <header class="top">
-  <div class="logo"><img src="logo.png" alt="Distriland" width="517" height="88"><button type="button" class="cntm" id="cntm" aria-label="Ir para outra página">– / –</button></div>
-  <span class="st" id="st"></span>
-  <button class="ico" id="bAtu" type="button" aria-label="Atualizar catálogo" title="Atualizar catálogo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg>
+  <button class="ico" id="bMenu" type="button" aria-label="Abrir menu" title="Menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
     <span class="badge" id="badge"></span>
   </button>
-  <button class="ico" id="bBusca" type="button" aria-label="Buscar" title="Buscar">
+  <div class="logo"><img src="logo.png" alt="Distriland" width="517" height="88"></div>
+  <span class="sec" id="sec"></span>
+  <button type="button" class="cnt" id="cnt" aria-label="Ir para outra página">– / –</button>
+  <button class="ico" id="bBusca" type="button" aria-label="Buscar marca" title="Buscar marca">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
   </button>
-  <button class="ico" id="bGrade" type="button" aria-label="Ver todas as páginas" title="Ver todas as páginas">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
-  </button>
 </header>
-
-<div class="abasw">
-  <nav class="abas" id="abas" aria-label="Catálogos"></nav>
-  <button type="button" class="cnt" id="cnt" aria-label="Ir para outra página">– / –</button>
-</div>
 
 <div id="aviso" class="aviso" hidden></div>
 
@@ -39,7 +32,7 @@
   <button class="seta s-ult" id="sUlt" type="button" aria-label="Última página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 5v14M7 6l6 6-6 6"/></svg></button>
   <button class="seta s-ant" id="sAnt" type="button" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
   <button class="seta s-prox" id="sProx" type="button" aria-label="Próxima página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
-  <div class="dica" id="dica">Arraste para o lado para virar · toque na página para ampliar</div>
+  <div class="dica" id="dica">Arraste para o lado para virar · toque na página para ampliar · ☰ para trocar de catálogo</div>
 </main>
 
 <!-- primeira vez -->
@@ -59,6 +52,21 @@
     <div class="gc"><div class="bar"><i id="progB"></i></div><p class="mut" id="progX"></p></div>
   </div>
 </div>
+
+<!-- menu sanduiche -->
+<section class="gav esq" id="menu" aria-label="Menu">
+  <div class="gh"><img class="mlogo" src="logo.png" alt="Distriland"><button class="ico" type="button" data-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="gc">
+    <nav class="mnav" id="mnav" aria-label="Catálogos"></nav>
+    <button class="mitem" id="mGrade" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Ver todas as páginas</button>
+    <button class="mitem" id="mBusca" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar marca</button>
+    <button class="mitem" id="mTela" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="mTelaT">Tela cheia</span></button>
+  </div>
+  <div class="gf">
+    <p class="st" id="st"></p>
+    <button class="btn pri" id="bAtu" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg>Atualizar catálogo</button>
+  </div>
+</section>
 
 <!-- grade de páginas (ir para página) -->
 <div class="veu" id="veu"></div>

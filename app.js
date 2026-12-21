@@ -61,37 +61,37 @@ function currentFilter() {
   return (TABS.find((t) => t.id === tab) || TABS[0]).f;
 }
 
+function tabName() {
+  return marca || (TABS.find((t) => t.id === tab) || TABS[0]).nome;
+}
+
 function renderTabs() {
-  const nav = $('abas');
+  const nav = $('mnav');
   nav.textContent = '';
+  $('sec').textContent = manifest ? tabName() : '';
   if (!manifest) return;
+  const add = (cls, nome, n, pressed, onClick) => {
+    const b = el('button', cls);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(pressed));
+    b.append(el('i'), nome, el('small', '', String(n)));
+    b.addEventListener('click', () => { closeDrawers(); onClick(); });
+    nav.appendChild(b);
+  };
   for (const t of TABS) {
     const n = manifest.itens.filter(t.f).length;
     if (!n && t.id !== 'completo') continue;
-    const b = el('button', 'aba ' + t.cls);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(!marca && tab === t.id));
-    b.append(t.nome, el('small', '', String(n)));
-    b.addEventListener('click', () => { marca = ''; tab = t.id; build(0); });
-    nav.appendChild(b);
+    add(t.cls, t.nome, n, !marca && tab === t.id, () => { marca = ''; tab = t.id; build(0); });
   }
   if (marca) {
-    const n = manifest.itens.filter((it) => it.c === marca).length;
-    const b = el('button', 'aba mar');
-    b.type = 'button';
-    b.setAttribute('aria-pressed', 'true');
-    b.append(marca, el('small', '', String(n)), el('small', '', '✕'));
-    b.title = 'Voltar ao catálogo completo';
-    b.addEventListener('click', () => { marca = ''; tab = 'completo'; build(0); });
-    nav.appendChild(b);
+    add('mar', marca, manifest.itens.filter((it) => it.c === marca).length, true, () => {});
   }
 }
 
 function pageSize(it) {
   const st = $('track');
-  const pad = isMobile() ? 0 : 20;
-  const W = st.clientWidth - (isMobile() ? 0 : 140);
-  const H = st.clientHeight - pad;
+  const W = st.clientWidth;
+  const H = st.clientHeight;
   const ar = it.h / it.w;
   let w = W, h = W * ar;
   if (h > H) { h = H; w = H / ar; }
@@ -131,7 +131,7 @@ function layout() {
   const first = slides[0] && slides[0].firstChild;
   if (first) {
     const gap = ($('track').clientWidth - first.offsetWidth) / 2;
-    $('stage').style.setProperty('--sx', Math.max(14, gap - 76) + 'px');
+    $('stage').style.setProperty('--sx', Math.max(10, gap - 66) + 'px');
   }
 }
 
@@ -147,7 +147,6 @@ function hydrate() {
 function updateCounter() {
   const t = list.length ? `${cur + 1} / ${list.length}` : '– / –';
   $('cnt').textContent = t;
-  $('cntm').textContent = t;
   $('sAnt').disabled = $('sPri').disabled = cur <= 0;
   $('sProx').disabled = $('sUlt').disabled = cur >= list.length - 1;
   if (list.length) history.replaceState(history.state, '', `#pagina-${cur + 1}`);
@@ -203,9 +202,9 @@ function openDrawer(id) {
   history.pushState({ gav: id }, '', location.hash);
 }
 function closeDrawers(fromPop) {
-  const open = document.querySelector('.gav.lado.ab');
+  const open = document.querySelector('.gav.lado.ab, .gav.esq.ab');
   $('veu').classList.remove('ab');
-  document.querySelectorAll('.gav.lado').forEach((g) => g.classList.remove('ab'));
+  document.querySelectorAll('.gav.lado, .gav.esq').forEach((g) => g.classList.remove('ab'));
   if (open && !fromPop && history.state && history.state.gav) history.back();
 }
 $('veu').addEventListener('click', () => closeDrawers());
@@ -229,8 +228,7 @@ function openGrade() {
   if (!list.length) return;
   const box = $('mins');
   box.textContent = '';
-  const nomeAba = marca || (TABS.find((t) => t.id === tab) || TABS[0]).nome;
-  $('gradeT').textContent = `${nomeAba} · ${list.length} páginas`;
+  $('gradeT').textContent = `${tabName()} · ${list.length} páginas`;
   list.forEach((it, i) => {
     const b = miniatura(it, String(i + 1), () => { closeDrawers(); go(i, false); });
     if (i === cur) b.classList.add('at');
@@ -241,8 +239,18 @@ function openGrade() {
   if (at) at.scrollIntoView({ block: 'center' });
 }
 $('cnt').addEventListener('click', openGrade);
-$('cntm').addEventListener('click', openGrade);
-$('bGrade').addEventListener('click', openGrade);
+$('mGrade').addEventListener('click', openGrade);
+$('bMenu').addEventListener('click', () => { renderStatus(); openDrawer('menu'); });
+
+function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+$('mTela').addEventListener('click', async () => {
+  closeDrawers();
+  try {
+    if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else await (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+  } catch (_) { toast('Este aparelho não permite tela cheia aqui.'); }
+});
+document.addEventListener('fullscreenchange', () => { $('mTelaT').textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; });
 
 function renderBusca() {
   const q = $('q').value.trim().toUpperCase();
@@ -269,7 +277,9 @@ function renderBusca() {
     });
   }
 }
-$('bBusca').addEventListener('click', () => { renderBusca(); openDrawer('busca'); setTimeout(() => $('q').focus(), 50); });
+const abrirBusca = () => { renderBusca(); openDrawer('busca'); setTimeout(() => $('q').focus(), 50); };
+$('bBusca').addEventListener('click', abrirBusca);
+$('mBusca').addEventListener('click', abrirBusca);
 let qT;
 $('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(renderBusca, 120); });
 
@@ -279,9 +289,12 @@ function renderStatus() {
   const synced = Number(localStorage.getItem(LS_SYNCED) || 0);
   const st = $('st');
   st.className = 'st' + (online ? '' : ' off');
-  st.textContent = online ? (synced ? `Atualizado ${fmtDate(synced)}` : 'Online') : 'Sem internet';
+  st.textContent = online
+    ? (synced ? `Última atualização: ${fmtDate(synced)}` : 'Online')
+    : `Sem internet. Usando o catálogo guardado${synced ? ' de ' + fmtDate(synced) : ''}.`;
   $('bAtu').disabled = !online || busy;
   $('bAtu').classList.toggle('gira', busy);
+  $('bAtu').lastChild.textContent = pendingDiff && pendingDiff.changes ? 'Atualizar (há novidades)' : 'Atualizar catálogo';
   $('badge').classList.toggle('on', !!(pendingDiff && pendingDiff.changes));
 
   const av = $('aviso');
@@ -424,7 +437,7 @@ async function update(userAsked) {
     renderStatus();
   }
 }
-$('bAtu').addEventListener('click', () => update(true));
+$('bAtu').addEventListener('click', () => { closeDrawers(); update(true); });
 $('bBaixar').addEventListener('click', () => update(true));
 
 // ---------- página ampliada (zoom com os dedos) ----------
