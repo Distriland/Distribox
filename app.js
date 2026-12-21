@@ -817,10 +817,54 @@ addEventListener('online', () => { renderStatus(); check(); });
 addEventListener('offline', renderStatus);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 setInterval(check, 30 * 60e3);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
+// ---------- atualização automática do site ----------
+// A cada minuto (com internet) olha version.json. Se mudou, instala a versão
+// nova e recarrega sozinho, voltando para a mesma página e modo.
+const APP_VERSAO = '15';
+let recarregando = false;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
+  const tinhaSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinhaSW) recarregar(); });
+}
+function recarregar() {
+  if (recarregando) return;
+  // espera terminar download, zoom aberto ou digitação na busca
+  const ocupado = busy || !$('zoom').hidden || (document.activeElement && document.activeElement.tagName === 'INPUT');
+  if (ocupado) { setTimeout(recarregar, 2000); return; }
+  recarregando = true;
+  sessionStorage.setItem('dbx-volta', JSON.stringify({ tab, marca, cur, modo, at: Date.now() }));
+  location.reload();
+}
+async function checaVersao() {
+  if (!navigator.onLine || recarregando) return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const { v } = await r.json();
+    if (!v || String(v) === APP_VERSAO) return;
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      // o service worker novo baixa tudo e, ao assumir, dispara o recarregamento
+      await navigator.serviceWorker.register('sw.js?v=' + v, { updateViaCache: 'none' });
+    } else recarregar();
+  } catch (_) { /* sem internet: tenta depois */ }
+}
+setInterval(checaVersao, 60e3);
+addEventListener('online', checaVersao);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checaVersao(); });
+setTimeout(checaVersao, 5000);
 
 loadLocal();
-const m0 = /^#pagina-(\d+)$/.exec(location.hash);
-build(m0 ? Number(m0[1]) - 1 : 0);
+let volta = null;
+try { volta = JSON.parse(sessionStorage.getItem('dbx-volta') || 'null'); } catch (_) {}
+sessionStorage.removeItem('dbx-volta');
+if (volta && Date.now() - volta.at < 120e3) {
+  tab = volta.tab || 'completo'; marca = volta.marca || '';
+  build(volta.cur || 0);
+  if (volta.modo === 'mini') setModo('mini');
+} else {
+  const m0 = /^#pagina-(\d+)$/.exec(location.hash);
+  build(m0 ? Number(m0[1]) - 1 : 0);
+}
 renderStatus();
 check();
