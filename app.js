@@ -405,10 +405,18 @@ function renderBusca() {
     const b = el('button');
     b.type = 'button';
     b.append(c, el('small', '', String(n)));
-    b.addEventListener('click', () => { marca = c; closeDrawers(); build(0); if (modo === 'mini') renderMini(); });
+    b.addEventListener('click', () => {
+      // Pula para a primeira página da marca, sem filtrar: o catálogo continua inteiro.
+      const i = manifest.itens.findIndex((it) => it.c === c || marcasDe(it).includes(c));
+      marca = ''; tab = 'completo';
+      closeDrawers();
+      build(Math.max(i, 0));
+      setModo('pagina');
+      toast(`${c}: página ${Math.max(i, 0) + 1} de ${manifest.itens.length}`);
+    });
     marcas.appendChild(b);
   }
-  $('qInfo').textContent = q ? 'Marcas' : 'Marcas (toque para ver só as páginas da marca)';
+  $('qInfo').textContent = q ? 'Marcas' : 'Marcas (toque para ir até a marca)';
   $('qInfo').hidden = !!q && !found.length;
   $('rInfo').hidden = true;
   if (!q) return;
