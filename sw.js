@@ -1,5 +1,5 @@
 // Distribox service worker: deixa a vitrine e as imagens funcionando sem internet.
-const SHELL = 'dbx-shell-v7';
+const SHELL = 'dbx-shell-v8';
 const IMG_CACHE = 'dbx-imgs';
 const FILES = ['./', 'index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'];
 

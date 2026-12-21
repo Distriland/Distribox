@@ -408,7 +408,8 @@ function renderBusca() {
     b.addEventListener('click', () => { marca = c; closeDrawers(); build(0); if (modo === 'mini') renderMini(); });
     marcas.appendChild(b);
   }
-  $('qInfo').textContent = q ? (found.length ? 'Marcas' : 'Nenhuma marca com esse nome') : 'Marcas (toque para ver só as páginas da marca)';
+  $('qInfo').textContent = q ? 'Marcas' : 'Marcas (toque para ver só as páginas da marca)';
+  $('qInfo').hidden = !!q && !found.length;
   $('rInfo').hidden = true;
   if (!q) return;
   const hits = [];
@@ -429,19 +430,15 @@ function renderBusca() {
   hits.sort((a, b) => b[2][2] - a[2][2] || a[1] - b[1]);
   $('rInfo').hidden = false;
   $('rInfo').textContent = hits.length ? `${hits.length} página(s) encontrada(s)` : 'Nada encontrado com esse código ou nome.';
-  for (const [it, i, [code, nome]] of hits.slice(0, 80)) {
-    const b = el('button', 'res');
+  for (const [it, i] of hits.slice(0, 120)) {
+    const b = el('button', 'mini');
     b.type = 'button';
+    b.setAttribute('aria-label', `Abrir página ${i + 1}`);
     const img = el('img');
     img.loading = 'lazy';
     img.alt = '';
     img.src = urlOf('th', it.id);
-    const tx = el('span', 'tx');
-    const t1 = el('b');
-    if (code) t1.append(el('mark', '', code), ' ');
-    t1.append(nome || it.n);
-    tx.append(t1, marcasDe(it).join(', ') || it.c);
-    b.append(img, tx, el('span', 'pgn', `pág. ${i + 1}`));
+    b.append(img, el('span', 'so', `pág. ${i + 1}`));
     b.addEventListener('click', () => { marca = ''; tab = 'completo'; closeDrawers(); build(i); setModo('pagina'); });
     res.appendChild(b);
   }
