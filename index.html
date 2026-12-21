@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b163c">
+<title>Catálogo Distriland</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <div class="row">
+    <h1 id="title">Catálogo</h1>
+    <span id="net" class="pill">…</span>
+    <button id="btnUpdate" class="btn" type="button">Atualizar</button>
+  </div>
+  <div class="row">
+    <input id="search" type="search" placeholder="Buscar marca ou página (ex.: BUBA)" autocomplete="off">
+  </div>
+  <nav id="cats" aria-label="Marcas"></nav>
+</header>
+
+<div id="banner" hidden></div>
+
+<main id="grid" aria-live="polite"></main>
+
+<section id="empty" hidden>
+  <div class="card">
+    <h2>Bem-vindo!</h2>
+    <p>O catálogo ainda não está neste aparelho. Conecte-se à internet (de preferência Wi-Fi) e toque em baixar.</p>
+    <p id="emptyInfo" class="muted"></p>
+    <button id="btnFirst" class="btn big" type="button">Baixar catálogo</button>
+  </div>
+</section>
+
+<div id="progress" hidden>
+  <div class="card">
+    <h2 id="progTitle">Atualizando…</h2>
+    <div class="bar"><div id="progBar"></div></div>
+    <p id="progText" class="muted"></p>
+  </div>
+</div>
+
+<div id="viewer" hidden>
+  <div id="stage"><img id="vimg" alt=""></div>
+  <div id="vtop">
+    <button id="vclose" class="icon" type="button" aria-label="Fechar">✕</button>
+    <span id="vname"></span>
+    <button id="vshare" class="icon" type="button" aria-label="Compartilhar">⇪</button>
+  </div>
+  <button id="vprev" class="nav" type="button" aria-label="Anterior">‹</button>
+  <button id="vnext" class="nav" type="button" aria-label="Próxima">›</button>
+</div>
+
+<footer id="foot" class="muted"></footer>
+<script src="app.js"></script>
+</body>
+</html>
