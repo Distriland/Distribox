@@ -179,7 +179,11 @@ function showUI(on) {
   clearTimeout(uiT);
   if (on) uiT = setTimeout(() => { if (!document.querySelector('.gav.ab:not(.meio)')) showUI(false); }, 6000);
 }
+// Teste (Marcos, 21/12): não entra mais em tela cheia sozinho; os botões do Android ficam visíveis.
+// Para voltar ao modo antigo: AUTO_TELA_CHEIA = true e "display": "fullscreen" no manifest.
+const AUTO_TELA_CHEIA = false;
 function autoTelaCheia() {
+  if (!AUTO_TELA_CHEIA) return;
   const instalado = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   if (instalado || isFull() || autoTelaCheia.feito) return;
   autoTelaCheia.feito = true;
@@ -823,7 +827,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '22';
+const APP_VERSAO = '23';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
