@@ -51,7 +51,7 @@ h2{font-family:Poppins,Inter,system-ui,sans-serif}
 .s-pri svg,.s-ult svg{width:22px;height:22px}
 .s-ant,.s-pri{left:var(--sx,14px)}.s-prox,.s-ult{right:var(--sx,14px)}
 @media(pointer:coarse),(max-width:700px){.seta{display:none}}
-.dica{bottom:calc(12px + var(--sb))}
+.dica{bottom:calc(84px + var(--sb))}
 
 .veu{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:20;display:none}
 .veu.ab{display:block}
@@ -88,7 +88,7 @@ h2{font-family:Poppins,Inter,system-ui,sans-serif}
 #ztop .ico{background:rgb(255 255 255/.14);border-radius:50%;color:#fff}
 #zNome{flex:1;text-align:center;font-size:14px;color:#fff}
 
-#toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);background:var(--bar);border:1px solid var(--line);color:var(--ink);padding:12px 16px;border-radius:12px;z-index:40;max-width:90vw;font-size:15px;box-shadow:0 8px 28px rgb(0 0 0/.35)}
+#toast{position:fixed;left:50%;top:calc(70px + var(--st));transform:translateX(-50%);background:var(--bar);border:1px solid var(--line);color:var(--ink);padding:12px 16px;border-radius:12px;z-index:40;max-width:90vw;font-size:15px;box-shadow:0 8px 28px rgb(0 0 0/.35)}
 
 /* menu sanduiche */
 .gav.esq{top:0;left:0;bottom:0;width:min(340px,88%);padding-top:var(--st)}
@@ -117,3 +117,18 @@ h2{font-family:Poppins,Inter,system-ui,sans-serif}
 .filtro span{overflow:hidden;text-overflow:ellipsis}
 .filtro b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:rgb(255 255 255/.22);font-size:16px;flex:none}
 .filtro:active{filter:brightness(1.15)}
+
+/* modo vitrine: só a página na tela; o menu aparece ao tocar */
+.top{position:absolute;left:0;right:0;top:0;transform:translateY(-110%);transition:transform .22s ease;box-shadow:0 4px 18px rgb(0 0 0/.45)}
+.aviso{position:absolute;left:0;right:0;top:calc(50px + var(--st));z-index:4;transform:translateY(-200%);opacity:0;transition:transform .22s ease,opacity .22s}
+body.ui .top{transform:none}
+body.ui .aviso{transform:none;opacity:1}
+.seta{opacity:0;pointer-events:none}
+body.ui .seta{opacity:1;pointer-events:auto}
+body.ui .seta:disabled{opacity:.2}
+/* aviso de atualização: sempre visível, some quando o vendedor toca */
+.alerta{position:absolute;z-index:6;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:54px;max-width:calc(100% - 24px);padding:0 20px 0 16px;border:2px solid #fff;border-radius:27px;background:#e0262b;color:#fff;font-weight:700;font-size:16px;line-height:1.2;box-shadow:0 6px 22px rgb(0 0 0/.5);animation:alerta 1.6s ease-in-out infinite}
+.alerta svg{width:24px;height:24px;flex:none}
+.alerta.amarelo{background:#ffd21f;color:#1b1b1b;border-color:#1b1b1b}
+.alerta.parado{animation:none;opacity:.92}
+@keyframes alerta{0%,100%{box-shadow:0 6px 22px rgb(0 0 0/.5),0 0 0 0 rgb(224 38 43/.7)}50%{box-shadow:0 6px 22px rgb(0 0 0/.5),0 0 0 12px rgb(224 38 43/0)}}

@@ -11,6 +11,11 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+
+
+
+
+<main class="stage" id="stage">
 <header class="top">
   <button class="ico" id="bMenu" type="button" aria-label="Abrir menu" title="Menu">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
@@ -24,16 +29,14 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
   </button>
 </header>
-
-<div id="aviso" class="aviso" hidden></div>
-
-<main class="stage" id="stage">
+  <div id="aviso" class="aviso" hidden></div>
+  <button type="button" class="alerta" id="alerta" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="alertaT"></span></button>
   <div class="track" id="track"></div>
   <button class="seta s-pri" id="sPri" type="button" aria-label="Primeira página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 5v14M17 6l-6 6 6 6"/></svg></button>
   <button class="seta s-ult" id="sUlt" type="button" aria-label="Última página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 5v14M7 6l6 6-6 6"/></svg></button>
   <button class="seta s-ant" id="sAnt" type="button" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
   <button class="seta s-prox" id="sProx" type="button" aria-label="Próxima página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
-  <div class="dica" id="dica">Arraste para o lado para virar · toque na página para ampliar · ☰ para trocar de catálogo</div>
+  <div class="dica" id="dica">Toque na página para ver o menu · toque duas vezes ou use dois dedos para ampliar · arraste para o lado para virar</div>
 </main>
 
 <!-- primeira vez -->

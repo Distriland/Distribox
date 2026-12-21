@@ -125,13 +125,34 @@ function build(start) {
     img.alt = it.n;
     img.decoding = 'async';
     b.appendChild(img);
-    b.addEventListener('click', () => openZoom(i));
+    b.addEventListener('click', (e) => tapPage(i, e));
     s.appendChild(b);
     track.appendChild(s);
   });
   layout();
   go(Math.min(Math.max(start || 0, 0), Math.max(list.length - 1, 0)), false);
 }
+
+// Toque simples mostra/esconde o menu; toque duplo amplia.
+let tapT = null, uiT = null;
+function showUI(on) {
+  document.body.classList.toggle('ui', on);
+  clearTimeout(uiT);
+  if (on) uiT = setTimeout(() => { if (!document.querySelector('.gav.ab:not(.meio)')) showUI(false); }, 6000);
+}
+function tapPage(i, e) {
+  if (tapT) {
+    clearTimeout(tapT); tapT = null;
+    showUI(false);
+    openZoom(i, e.clientX, e.clientY);
+    return;
+  }
+  tapT = setTimeout(() => { tapT = null; showUI(!document.body.classList.contains('ui')); hideHint(); }, 260);
+}
+$('track').addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) { e.preventDefault(); showUI(false); openZoom(cur); }
+}, { passive: false });
+document.querySelector('.top').addEventListener('pointerdown', () => showUI(true));
 
 function layout() {
   const slides = $('track').children;
@@ -210,6 +231,7 @@ if (localStorage.getItem('dbx-dica')) $('dica').hidden = true;
 // ---------- gavetas: todas as páginas e busca ----------
 function openDrawer(id) {
   closeDrawers();
+  clearTimeout(uiT);
   $('veu').classList.add('ab');
   $(id).classList.add('ab');
   history.pushState({ gav: id }, '', location.hash);
@@ -219,6 +241,7 @@ function closeDrawers(fromPop) {
   $('veu').classList.remove('ab');
   document.querySelectorAll('.gav.lado, .gav.esq').forEach((g) => g.classList.remove('ab'));
   if (open && !fromPop && history.state && history.state.gav) history.back();
+  if (open) showUI(false);
 }
 $('veu').addEventListener('click', () => closeDrawers());
 document.querySelectorAll('[data-fecha]').forEach((b) => b.addEventListener('click', () => closeDrawers()));
@@ -310,29 +333,24 @@ function renderStatus() {
   $('bAtu').lastChild.textContent = pendingDiff && pendingDiff.changes ? 'Atualizar (há novidades)' : 'Atualizar catálogo';
   $('badge').classList.toggle('on', !!(pendingDiff && pendingDiff.changes));
 
-  const av = $('aviso');
-  av.textContent = '';
-  let msg = '';
-  if (manifest && pendingDiff && pendingDiff.changes) {
-    const parts = [];
-    if (pendingDiff.added) parts.push(`${pendingDiff.added} página(s) nova(s)`);
-    if (pendingDiff.removed) parts.push(`${pendingDiff.removed} removida(s)`);
-    if (!parts.length) parts.push('alterações');
-    msg = `Catálogo novo disponível: ${parts.join(', ')} (${fmtMB(pendingDiff.bytes)}).`;
-  } else if (manifest && Date.now() - synced > 24 * 3600e3) {
+  // Aviso grande (vermelho = tem atualização, amarelo = muito tempo sem atualizar)
+  const al = $('alerta');
+  let txt = '', cls = '';
+  if (manifest && !busy && pendingDiff && pendingDiff.changes) {
+    const n = pendingDiff.added;
+    txt = online
+      ? (n ? `${n} página(s) nova(s) no catálogo · Toque para baixar` : 'Catálogo novo disponível · Toque para baixar')
+      : 'Tem atualização · Conecte-se à internet para baixar';
+    cls = online ? '' : 'amarelo parado';
+  } else if (manifest && !busy && Date.now() - synced > 24 * 3600e3) {
     const days = Math.max(1, Math.floor((Date.now() - synced) / 86400e3));
-    msg = online ? `Catálogo sem verificar há ${days} dia(s).` : `Catálogo sem atualizar há ${days} dia(s). Conecte-se à internet para atualizar.`;
+    txt = online ? `Catálogo sem atualizar há ${days} dia(s) · Toque para atualizar` : `Catálogo sem atualizar há ${days} dia(s) · Conecte-se à internet`;
+    cls = online ? 'amarelo' : 'amarelo parado';
   }
-  av.hidden = !msg;
-  if (msg) {
-    av.appendChild(el('span', '', msg));
-    if (online) {
-      const b = el('button', 'btn pri', 'Atualizar');
-      b.type = 'button';
-      b.addEventListener('click', () => update(true));
-      av.appendChild(b);
-    }
-  }
+  al.hidden = !txt;
+  al.className = 'alerta ' + cls;
+  $('alertaT').textContent = txt;
+  al.disabled = !online;
   $('boas').hidden = !!manifest || busy;
   $('bBaixar').disabled = !online;
 }
@@ -452,16 +470,18 @@ async function update(userAsked) {
 }
 $('bAtu').addEventListener('click', () => { closeDrawers(); update(true); });
 $('bBaixar').addEventListener('click', () => update(true));
+$('alerta').addEventListener('click', () => { $('alerta').hidden = true; update(true); });
 
 // ---------- página ampliada (zoom com os dedos) ----------
 const Z = { i: 0, s: 1, x: 0, y: 0, bw: 0, bh: 0, W: 0, H: 0, ptrs: new Map(), pinch: null, drag: null, lastTap: 0 };
 const zimg = $('zimg');
 
-function openZoom(i) {
+function openZoom(i, px, py) {
   Z.i = i;
   $('zoom').hidden = false;
   history.pushState({ zoom: true }, '', location.hash);
   zShow();
+  if (px != null) { zAt(px, py, 2.5); zClamp(); zApply(true); }
   hideHint();
 }
 function closeZoom(fromPop) {

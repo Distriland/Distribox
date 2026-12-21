@@ -3,7 +3,7 @@
   "short_name": "Catálogo",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#171b20",
   "theme_color": "#171b20",
