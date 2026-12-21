@@ -40,7 +40,8 @@ h2{font-family:Poppins,Inter,system-ui,sans-serif}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;justify-content:center;align-items:center}
 .pg{position:relative;background:#222;flex:none;border:0;padding:0;cursor:zoom-in}
-.pg img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.pg{background-size:100% 100%}
+.pg img{transition:opacity .15s;display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
 .dica{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--mut);width:max-content;max-width:92vw;text-align:center;background:var(--bar);padding:6px 12px;border-radius:20px;border:1px solid var(--line);pointer-events:none;transition:opacity .4s}
 .seta{position:absolute;z-index:3;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:rgb(23 27 32/.7);color:var(--ink);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px rgb(0 0 0/.3);transition:background .15s,opacity .15s}
 .seta svg{width:26px;height:26px}
@@ -168,13 +169,6 @@ body.mini .seta,body.mini .dica{display:none}
 }
 @media(max-width:360px){.top .ico{width:38px}.cnt::after{display:none}}
 
-/* computador (mouse): barra sempre visível, clique na página abre ela grande */
-@media (hover:hover) and (pointer:fine){
-  .top{transform:none}
-  .seta{opacity:1;pointer-events:auto}
-  .seta:disabled{opacity:.2}
-  .track{padding-top:calc(50px + var(--st))}
-  .pg{cursor:pointer}
-  .dica{display:none}
-  .s-pri,.s-ult{top:calc(64px + var(--st))}
-}
+/* sem setas na tela: vira arrastando, pela roda do mouse ou pelas setas do teclado */
+.seta,body.ui .seta{display:none!important}
+.pg{cursor:default}

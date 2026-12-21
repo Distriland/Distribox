@@ -142,7 +142,7 @@ $('filtro').addEventListener('click', limparMarca);
 function pageSize(it) {
   const st = $('track');
   const W = st.clientWidth;
-  const H = st.clientHeight - (parseFloat(getComputedStyle(st).paddingTop) || 0);
+  const H = st.clientHeight;
   const ar = it.h / it.w;
   let w = W, h = W * ar;
   if (h > H) { h = H; w = H / ar; }
@@ -150,6 +150,7 @@ function pageSize(it) {
 }
 
 function build(start) {
+  vivos.clear();
   list = manifest ? manifest.itens.filter(currentFilter()) : [];
   renderTabs();
   const track = $('track');
@@ -188,8 +189,8 @@ function autoTelaCheia() {
 }
 const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 function tapPage(i, e) {
-  if (mouse.matches) { openZoom(i); return; } // computador: um clique abre a página
   autoTelaCheia();
+  if (mouse.matches) { showUI(!document.body.classList.contains('ui')); hideHint(); return; } // computador: clique só mostra/esconde o menu
   const now = Date.now();
   if (now - (tapPage.last || 0) < 320) {
     // toque duplo: amplia (desfaz o toque anterior que mostrou o menu)
@@ -225,13 +226,33 @@ function layout() {
   }
 }
 
+// Carrega só as páginas perto da atual. Mostra a miniatura na hora (leve)
+// e troca pela imagem grande quando ela termina de abrir. Páginas longe
+// são liberadas para não encher a memória do tablet.
+const vivos = new Set();
 function hydrate() {
   const slides = $('track').children;
-  for (let j = cur - 2; j <= cur + 2; j++) {
+  const quero = new Set();
+  for (const j of [cur, cur + 1, cur - 1, cur + 2, cur - 2]) {
     if (j < 0 || j >= slides.length) continue;
-    const img = slides[j].querySelector('img');
-    if (!img.getAttribute('src')) img.src = urlOf('img', list[j].id);
+    quero.add(j);
+    const pg = slides[j].firstChild, img = pg.firstChild;
+    if (!pg.style.backgroundImage) pg.style.backgroundImage = `url("${urlOf('th', list[j].id)}")`;
+    if (!img.getAttribute('src')) {
+      img.style.opacity = '0';
+      img.onload = () => { img.style.opacity = '1'; };
+      img.fetchPriority = j === cur ? 'high' : 'low';
+      img.src = urlOf('img', list[j].id);
+    }
   }
+  for (const j of vivos) {
+    if (quero.has(j) || Math.abs(j - cur) <= 4 || !slides[j]) continue;
+    const img = slides[j].firstChild.firstChild;
+    img.removeAttribute('src');
+    img.onload = null;
+  }
+  vivos.clear();
+  for (let j = cur - 4; j <= cur + 4; j++) if (slides[j] && slides[j].firstChild.firstChild.getAttribute('src')) vivos.add(j);
 }
 
 function updateCounter() {
@@ -262,6 +283,15 @@ $('track').addEventListener('scroll', () => {
   scrollT = setTimeout(hydrate, 120);
 }, { passive: true });
 
+// Computador: roda do mouse vira a página
+let wheelAt = 0;
+$('track').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  if (Math.abs(d) < 8 || Date.now() - wheelAt < 350) return;
+  wheelAt = Date.now();
+  go(cur + (d > 0 ? 1 : -1));
+}, { passive: false });
 $('sAnt').addEventListener('click', () => go(cur - 1));
 $('sProx').addEventListener('click', () => go(cur + 1));
 $('sPri').addEventListener('click', () => go(0));
@@ -275,7 +305,11 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'End') go(list.length - 1);
 });
 let resizeT;
+let lastSize = '';
 addEventListener('resize', () => {
+  const sz = innerWidth + 'x' + innerHeight;
+  if (sz === lastSize) return;
+  lastSize = sz;
   trackW = -1;
   clearTimeout(resizeT);
   resizeT = setTimeout(() => { layout(); go(cur, false); if (!$('zoom').hidden) zShow(); }, 120);
@@ -363,13 +397,20 @@ $('bModo').addEventListener('click', () => setModo(modo === 'mini' ? 'pagina' : 
 $('mPagina').addEventListener('click', () => { closeDrawers(); setModo('pagina'); });
 $('mMini').addEventListener('click', () => { closeDrawers(); setModo('mini'); });
 
+// Vai para a página i do catálogo completo. Só remonta as páginas se
+// estava em outra lista (Lançamentos/Promoções); senão apenas pula.
+function irPara(i) {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (marca || tab !== 'completo' || !list.length) { marca = ''; tab = 'completo'; build(i); }
+  if (modo !== 'pagina') { cur = i; setModo('pagina'); } else go(i, false);
+}
 function irInicio() {
   closeZoom(false);
   closeDrawers();
-  marca = '';
-  tab = 'completo';
-  build(0);
-  if (modo === 'mini') { renderMini(); $('gv').scrollTop = 0; }
+  if (modo === 'mini') {
+    if (marca || tab !== 'completo') { marca = ''; tab = 'completo'; build(0); }
+    cur = 0; renderMini(); $('gv').scrollTop = 0;
+  } else irPara(0);
   toast('Voltou para o início do catálogo');
 }
 $('bInicio').addEventListener('click', irInicio);
@@ -387,8 +428,10 @@ $('mTela').addEventListener('click', async () => {
 document.addEventListener('fullscreenchange', () => { $('mTelaT').textContent = isFull() ? 'Sair da tela cheia' : 'Tela cheia'; });
 
 function marcaLista() {
+  if (marcaLista.m && marcaLista.de === manifest && marcaLista.idx === IDX) return marcaLista.m;
   const m = new Map();
   if (!manifest) return m;
+  marcaLista.m = m; marcaLista.de = manifest; marcaLista.idx = IDX;
   for (const it of manifest.itens) {
     const ms = marcasDe(it);
     for (const x of (ms.length ? ms : [it.c])) m.set(x, (m.get(x) || 0) + 1);
@@ -410,10 +453,8 @@ function renderBusca() {
     b.addEventListener('click', () => {
       // Pula para a primeira página da marca, sem filtrar: o catálogo continua inteiro.
       const i = manifest.itens.findIndex((it) => it.c === c || marcasDe(it).includes(c));
-      marca = ''; tab = 'completo';
       closeDrawers();
-      build(Math.max(i, 0));
-      setModo('pagina');
+      irPara(Math.max(i, 0));
       toast(`${c}: página ${Math.max(i, 0) + 1} de ${manifest.itens.length}`);
     });
     marcas.appendChild(b);
@@ -449,7 +490,7 @@ function renderBusca() {
     img.alt = '';
     img.src = urlOf('th', it.id);
     b.append(img, el('span', 'so', `pág. ${i + 1}`));
-    b.addEventListener('click', () => { marca = ''; tab = 'completo'; closeDrawers(); build(i); setModo('pagina'); });
+    b.addEventListener('click', () => { closeDrawers(); irPara(i); });
     res.appendChild(b);
   }
 }
