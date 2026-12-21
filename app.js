@@ -176,8 +176,7 @@ function build(start) {
 let uiT = null;
 function showUI(on) {
   document.body.classList.toggle('ui', on);
-  clearTimeout(uiT);
-  if (on) uiT = setTimeout(() => { if (!document.querySelector('.gav.ab:not(.meio)')) showUI(false); }, 6000);
+  // Sem tempo: o menu de cima só aparece/some quando a pessoa toca na página (Marcos, 21/12).
 }
 // Teste (Marcos, 21/12): não entra mais em tela cheia sozinho; os botões do Android ficam visíveis.
 // Para voltar ao modo antigo: AUTO_TELA_CHEIA = true e "display": "fullscreen" no manifest.
@@ -242,8 +241,6 @@ function hydrate() {
     const pg = slides[j].firstChild, img = pg.firstChild;
     if (!pg.style.backgroundImage) pg.style.backgroundImage = `url("${urlOf('th', list[j].id)}")`;
     if (!img.getAttribute('src')) {
-      img.style.opacity = '0';
-      img.onload = () => { img.style.opacity = '1'; };
       img.fetchPriority = j === cur ? 'high' : 'low';
       img.src = urlOf('img', list[j].id);
     }
@@ -252,7 +249,6 @@ function hydrate() {
     if (quero.has(j) || Math.abs(j - cur) <= 4 || !slides[j]) continue;
     const img = slides[j].firstChild.firstChild;
     img.removeAttribute('src');
-    img.onload = null;
   }
   vivos.clear();
   for (let j = cur - 4; j <= cur + 4; j++) if (slides[j] && slides[j].firstChild.firstChild.getAttribute('src')) vivos.add(j);
@@ -340,7 +336,6 @@ function closeDrawers(fromPop) {
   $('veu').classList.remove('ab');
   document.querySelectorAll('.gav.lado, .gav.esq').forEach((g) => g.classList.remove('ab'));
   if (open && !fromPop && history.state && history.state.gav) history.back();
-  if (open) showUI(false);
 }
 $('veu').addEventListener('click', () => closeDrawers());
 document.querySelectorAll('[data-fecha]').forEach((b) => b.addEventListener('click', () => closeDrawers()));
@@ -394,7 +389,6 @@ function setModo(m) {
     const at = $('gvList').querySelector('.at');
     if (at) $('gv').scrollTop = at.offsetTop - $('gv').clientHeight / 2 + at.offsetHeight / 2;
   } else {
-    showUI(false);
     const keep = cur;
     requestAnimationFrame(() => { layout(); go(keep, false); });
   }
@@ -852,7 +846,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '24';
+const APP_VERSAO = '25';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
