@@ -219,6 +219,16 @@ function layout() {
 // e troca pela imagem grande quando ela termina de abrir. Páginas longe
 // são liberadas para não encher a memória do tablet.
 const vivos = new Set();
+// Começa a abrir a imagem grande já no momento em que o dedo/mouse encosta,
+// antes de soltar (ganha uns 100-200 ms).
+const preCache = [];
+function preCarrega(id) {
+  const im = new Image();
+  im.decoding = 'async';
+  im.src = urlOf('img', id);
+  preCache.push(im);
+  if (preCache.length > 4) preCache.shift();
+}
 function hydrate() {
   const slides = $('track').children;
   const quero = new Set();
@@ -354,6 +364,7 @@ function renderMini() {
       cur = i;
       setModo('pagina');
     });
+    b.addEventListener('pointerdown', () => preCarrega(it.id), { passive: true });
     if (i === cur) b.classList.add('at');
     box.appendChild(b);
   });
@@ -480,6 +491,7 @@ function renderBusca() {
     img.src = urlOf('th', it.id);
     b.append(img, el('span', 'so', `pág. ${i + 1}`));
     b.addEventListener('click', () => { closeDrawers(); irPara(i); });
+    b.addEventListener('pointerdown', () => preCarrega(it.id), { passive: true });
     res.appendChild(b);
   }
 }
@@ -809,7 +821,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '17';
+const APP_VERSAO = '18';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
