@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
@@ -89,21 +91,21 @@ func main() {
 	loadCache()
 
 	// So uma copia rodando por vez.
+	// Roda escondido, sem janela. So na primeira vez mostra um aviso de que esta funcionando.
 	ln, err := net.Listen("tcp", "127.0.0.1:47831")
 	if err != nil {
-		fmt.Println("O Distribox ja esta aberto neste computador. Pode fechar esta janela.")
-		time.Sleep(8 * time.Second)
-		return
+		return // ja esta rodando
 	}
 	defer ln.Close()
 
-	fmt.Println("==============================================")
-	fmt.Println("  DISTRIBOX - envio automatico do catalogo")
-	fmt.Println("==============================================")
-	fmt.Println("Pasta:", cfg.Pasta)
-	fmt.Printf("Verifica a pasta a cada %d minuto(s). Deixe esta janela aberta (pode minimizar).\n\n", cfg.IntervaloMin)
-
+	logf("Distribox iniciado. Pasta: %s. Verifica a cada %d minuto(s).", cfg.Pasta, cfg.IntervaloMin)
 	installStartup(cfg.IniciarComPC)
+	if primeiraVez {
+		avisoUmaVez("Distribox", fmt.Sprintf("O Distribox está funcionando escondido, sem janela.\n\n"+
+			"Ele confere a pasta do catálogo a cada %d minutos e envia o que mudou.\n"+
+			"Abre sozinho quando o computador liga. Você não precisa fazer mais nada.\n\n"+
+			"Este aviso aparece só desta vez.", cfg.IntervaloMin))
+	}
 
 	once := len(os.Args) > 1 && os.Args[1] == "--uma-vez"
 	for {
@@ -123,7 +125,7 @@ func setupLog() {
 		if st, _ := f.Stat(); st != nil && st.Size() > 5<<20 {
 			f.Truncate(0)
 		}
-		log.SetOutput(io.MultiWriter(os.Stdout, f))
+		log.SetOutput(f)
 	}
 	log.SetFlags(0)
 }
@@ -137,7 +139,7 @@ func loadConfig() {
 		Pasta:         `H:\01 - CATÁLOGO DROPBOX jpg`,
 		URL:           "https://xfqfvjmegdbeflnswpek.supabase.co/functions/v1/catalogo-sync",
 		Token:         defaultToken,
-		IntervaloMin:  5,
+		IntervaloMin:  60,
 		LarguraImagem: 1600,
 		QualidadeImg:  72,
 		LarguraMiniat: 360,
@@ -147,9 +149,10 @@ func loadConfig() {
 	p := filepath.Join(exeDir, "distribox.json")
 	if b, err := os.ReadFile(p); err == nil {
 		if err := json.Unmarshal(b, &cfg); err != nil {
-			fmt.Println("Aviso: distribox.json com erro, usando padrao:", err)
+			logf("Aviso: distribox.json com erro, usando padrao: %v", err)
 		}
 	} else {
+		primeiraVez = true
 		b, _ := json.MarshalIndent(cfg, "", "  ")
 		os.WriteFile(p, b, 0644)
 	}
@@ -564,24 +567,31 @@ func deleteRemote(paths []string) error {
 // ---------- iniciar com o Windows ----------
 
 func installStartup(on bool) {
-	appdata := os.Getenv("APPDATA")
-	if appdata == "" {
+	// Registro do Windows (HKCU\...\Run): abre escondido ao ligar o PC, sem janela preta.
+	// Nunca apaga nenhum arquivo do computador.
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
 		return
 	}
-	dir := filepath.Join(appdata, `Microsoft\Windows\Start Menu\Programs\Startup`)
-	p := filepath.Join(dir, "Distribox.bat")
+	defer k.Close()
 	if !on {
-		os.Remove(p)
+		k.DeleteValue("Distribox")
 		return
 	}
 	exe, _ := os.Executable()
-	content := fmt.Sprintf("@echo off\r\ncd /d \"%s\"\r\nstart \"Distribox\" /min \"%s\"\r\n", exeDir, exe)
-	if old, err := os.ReadFile(p); err == nil && string(old) == content {
+	cmd := `"` + exe + `"`
+	if old, _, err := k.GetStringValue("Distribox"); err == nil && old == cmd {
 		return
 	}
-	if err := os.WriteFile(p, []byte(content), 0644); err == nil {
-		fmt.Println("O Distribox vai abrir sozinho quando o computador ligar.")
-		fmt.Println("(Para desligar isso, mude \"iniciar_com_windows\" para false no arquivo distribox.json)")
-		fmt.Println()
+	if k.SetStringValue("Distribox", cmd) == nil {
+		logf("Configurado para abrir sozinho quando o computador ligar.")
 	}
+}
+
+var primeiraVez bool
+
+func avisoUmaVez(titulo, texto string) {
+	t, _ := windows.UTF16PtrFromString(titulo)
+	m, _ := windows.UTF16PtrFromString(texto)
+	windows.MessageBox(0, m, t, windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
 }
