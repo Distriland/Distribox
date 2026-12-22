@@ -197,9 +197,36 @@ function tapPage() {
   showUI(!document.body.classList.contains('ui'));
   hideHint();
 }
+// Pinça de dois dedos na página: abre o zoom e já acompanha os dedos no mesmo gesto.
+// Ao soltar no tamanho normal, sai do zoom sozinho.
+let pin = null;
+const tdist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 $('track').addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2) { e.preventDefault(); showUI(false); openZoom(cur); }
+  if (e.touches.length !== 2 || !$('zoom').hidden) return;
+  e.preventDefault();
+  openZoom(cur);
+  const t = e.touches;
+  pin = { d: tdist(t), mx: (t[0].clientX + t[1].clientX) / 2, my: (t[0].clientY + t[1].clientY) / 2, x: Z.x, y: Z.y };
 }, { passive: false });
+$('track').addEventListener('touchmove', (e) => {
+  if (!pin) return;
+  e.preventDefault();
+  if (e.touches.length < 2) return;
+  const t = e.touches;
+  const ns = Math.min(6, Math.max(1, tdist(t) / pin.d));
+  const mx = (t[0].clientX + t[1].clientX) / 2, my = (t[0].clientY + t[1].clientY) / 2;
+  const cx = pin.mx - pin.x, cy = pin.my - pin.y;
+  Z.s = ns; Z.x = mx - cx * ns; Z.y = my - cy * ns;
+  zApply();
+}, { passive: false });
+const pinFim = (e) => {
+  if (!pin || e.touches.length >= 2) return;
+  pin = null;
+  if (Z.s < 1.05) { closeZoom(false); return; }
+  zClamp(); zApply(true);
+};
+$('track').addEventListener('touchend', pinFim);
+$('track').addEventListener('touchcancel', pinFim);
 document.querySelector('.top').addEventListener('pointerdown', () => showUI(true));
 
 function layout() {
@@ -769,7 +796,9 @@ function zEnd(e) {
   if (Z.pinch) {
     if (Z.ptrs.size < 2) {
       Z.pinch = null;
-      if (Z.s < 1.05) zReset(); else zClamp();
+      // Voltou o zoom com os dedos até o tamanho normal: sai do zoom e volta para o folhear normal.
+      if (Z.s < 1.05) { Z.ptrs.clear(); Z.drag = null; closeZoom(false); return; }
+      zClamp();
       zApply(true);
       const rest = [...Z.ptrs.values()][0];
       Z.drag = rest ? { sx: rest.x, sy: rest.y, x: Z.x, y: Z.y, moved: true } : null;
@@ -787,7 +816,8 @@ function zEnd(e) {
   if (!moved) {
     const now = Date.now();
     if (now - Z.lastTap < 300) {
-      if (Z.s > 1.01) zReset(); else { zAt(e.clientX, e.clientY, 2.5); zClamp(); }
+      if (Z.s > 1.01) { Z.lastTap = 0; closeZoom(false); return; }
+      zAt(e.clientX, e.clientY, 2.5); zClamp();
       zApply(true);
       Z.lastTap = 0;
     } else Z.lastTap = now;
@@ -799,7 +829,8 @@ zst.addEventListener('wheel', (e) => {
   e.preventDefault();
   const ns = Math.min(6, Math.max(1, Z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
   zAt(e.clientX, e.clientY, ns);
-  if (ns === 1) zReset(); else zClamp();
+  if (ns === 1) { closeZoom(false); return; }
+  zClamp();
   zApply();
 }, { passive: false });
 $('zFecha').addEventListener('click', () => closeZoom(false));
@@ -846,7 +877,7 @@ setInterval(check, 30 * 60e3);
 // ---------- atualização automática do site ----------
 // A cada minuto (com internet) olha version.json. Se mudou, instala a versão
 // nova e recarrega sozinho, voltando para a mesma página e modo.
-const APP_VERSAO = '25';
+const APP_VERSAO = '26';
 let recarregando = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js?v=' + APP_VERSAO, { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
